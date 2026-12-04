@@ -70,7 +70,7 @@ export function BottomNav({ items }: BottomNavProps) {
           />
 
           {/* Drawer Sheet */}
-          <div className="relative z-10 w-full max-h-[85vh] rounded-t-[32px] liquid-glass bg-white/95 dark:bg-[#1C1C24]/95 border-t border-white/60 dark:border-white/10 p-5 pb-8 shadow-2xl flex flex-col gap-4 animate-in slide-in-from-bottom-6 duration-200">
+          <div className="relative z-10 w-full max-h-[85vh] rounded-t-[32px] bg-white/[0.82] dark:bg-[#14141C]/[0.82] backdrop-blur-2xl backdrop-saturate-[170%] border-t border-white/65 dark:border-white/[0.14] p-5 pb-8 shadow-2xl flex flex-col gap-4 animate-in slide-in-from-bottom-6 duration-200">
             {/* Grab handle */}
             <div className="w-12 h-1 bg-black/15 dark:bg-white/20 rounded-full mx-auto" />
 
@@ -79,10 +79,10 @@ export function BottomNav({ items }: BottomNavProps) {
               <div className="flex items-center gap-2.5">
                 <VybeSymbol size={28} />
                 <div>
-                  <h3 className="text-h3 font-bold text-[#1E1E22] dark:text-white">
+                  <h3 className="text-h3 font-bold text-[#121218] dark:text-white">
                     Explore VYBE
                   </h3>
-                  <p className="text-caption text-gray-500">
+                  <p className="text-caption text-slate-600 dark:text-slate-300">
                     All opportunities, schedules, and proofs in one place
                   </p>
                 </div>
@@ -134,7 +134,7 @@ export function BottomNav({ items }: BottomNavProps) {
                         <span
                           className={cn(
                             "text-[11px] leading-tight mt-0.5",
-                            isActive ? "opacity-80" : "text-gray-500 dark:text-gray-400"
+                            isActive ? "opacity-85" : "text-slate-600 dark:text-slate-300"
                           )}
                         >
                           {item.id === "home" && "Dashboard overview"}
@@ -153,7 +153,7 @@ export function BottomNav({ items }: BottomNavProps) {
                     <ChevronRight
                       className={cn(
                         "w-4 h-4 shrink-0",
-                        isActive ? "opacity-90" : "text-gray-400"
+                        isActive ? "opacity-90" : "text-slate-500 dark:text-slate-300"
                       )}
                     />
                   </Link>
@@ -164,7 +164,7 @@ export function BottomNav({ items }: BottomNavProps) {
               <Link
                 href="/profile"
                 onClick={() => setDrawerOpen(false)}
-                className="flex items-center justify-between p-3.5 rounded-2xl bg-black/[0.02] dark:bg-white/[0.04] border border-black/5 dark:border-white/10 text-[#1E1E22] dark:text-gray-100 active:scale-[0.98]"
+                className="flex items-center justify-between p-3.5 rounded-2xl bg-black/[0.02] dark:bg-white/[0.04] border border-black/5 dark:border-white/10 text-[#121218] dark:text-gray-100 active:scale-[0.98]"
               >
                 <div className="flex items-center gap-3">
                   <div className="w-9 h-9 rounded-xl bg-purple-500/20 text-purple-700 dark:text-purple-300 flex items-center justify-center shrink-0">
@@ -172,16 +172,16 @@ export function BottomNav({ items }: BottomNavProps) {
                   </div>
                   <div className="flex flex-col">
                     <span className="text-small font-bold leading-tight">Student Profile</span>
-                    <span className="text-[11px] text-gray-500 mt-0.5">Skills, goals & cohort</span>
+                    <span className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">Skills, goals & cohort</span>
                   </div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-gray-400" />
+                <ChevronRight className="w-4 h-4 text-slate-500 dark:text-slate-300" />
               </Link>
 
               <Link
                 href="/login"
                 onClick={() => setDrawerOpen(false)}
-                className="flex items-center justify-between p-3.5 rounded-2xl bg-black/[0.02] dark:bg-white/[0.04] border border-black/5 dark:border-white/10 text-[#1E1E22] dark:text-gray-100 active:scale-[0.98]"
+                className="flex items-center justify-between p-3.5 rounded-2xl bg-black/[0.02] dark:bg-white/[0.04] border border-black/5 dark:border-white/10 text-[#121218] dark:text-gray-100 active:scale-[0.98]"
               >
                 <div className="flex items-center gap-3">
                   <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
@@ -189,10 +189,10 @@ export function BottomNav({ items }: BottomNavProps) {
                   </div>
                   <div className="flex flex-col">
                     <span className="text-small font-bold leading-tight">Sign In / Switch Student</span>
-                    <span className="text-[11px] text-gray-500 mt-0.5">Access login & demo accounts</span>
+                    <span className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">Access login & demo accounts</span>
                   </div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-gray-400" />
+                <ChevronRight className="w-4 h-4 text-slate-500 dark:text-slate-300" />
               </Link>
 
               <button
@@ -202,36 +202,38 @@ export function BottomNav({ items }: BottomNavProps) {
                   logout();
                   router.push("/login");
                 }}
-                className="w-full flex items-center justify-between p-3.5 rounded-2xl bg-red-500/10 dark:bg-red-500/20 border border-red-500/20 text-red-600 dark:text-red-400 active:scale-[0.98] transition"
+                className="w-full flex items-center justify-between p-3.5 rounded-2xl bg-red-500/10 dark:bg-red-500/20 border border-red-500/20 text-red-600 dark:text-red-300 active:scale-[0.98] transition"
               >
                 <div className="flex items-center gap-3">
                   <div className="w-9 h-9 rounded-xl bg-red-500/20 flex items-center justify-center shrink-0">
-                    <LogOut className="w-4 h-4 text-red-500" />
+                    <LogOut className="w-4 h-4 text-red-500 dark:text-red-400" />
                   </div>
                   <div className="flex flex-col text-left">
                     <span className="text-small font-bold leading-tight">Sign Out</span>
-                    <span className="text-[11px] text-red-500/70 mt-0.5">End session and return to login</span>
+                    <span className="text-[11px] text-red-600/90 dark:text-red-300/90 mt-0.5">End session and return to login</span>
                   </div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-red-400" />
+                <ChevronRight className="w-4 h-4 text-red-500 dark:text-red-300" />
               </button>
 
-              <Link
-                href="/design-system"
-                onClick={() => setDrawerOpen(false)}
-                className="flex items-center justify-between p-3.5 rounded-2xl bg-black/[0.02] dark:bg-white/[0.04] border border-black/5 dark:border-white/10 text-[#1E1E22] dark:text-gray-100 active:scale-[0.98]"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
-                    <Palette className="w-4 h-4" />
+              {process.env.NODE_ENV === "development" && (
+                <Link
+                  href="/design-system"
+                  onClick={() => setDrawerOpen(false)}
+                  className="flex items-center justify-between p-3.5 rounded-2xl bg-black/[0.02] dark:bg-white/[0.04] border border-black/5 dark:border-white/10 text-[#121218] dark:text-gray-100 active:scale-[0.98]"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                      <Palette className="w-4 h-4" />
+                    </div>
+                    <div className="flex flex-col">
+                      <span className="text-small font-bold leading-tight">Design System</span>
+                      <span className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">Tokens & components showcase</span>
+                    </div>
                   </div>
-                  <div className="flex flex-col">
-                    <span className="text-small font-bold leading-tight">Design System</span>
-                    <span className="text-[11px] text-gray-500 mt-0.5">Tokens & components showcase</span>
-                  </div>
-                </div>
-                <ChevronRight className="w-4 h-4 text-gray-400" />
-              </Link>
+                  <ChevronRight className="w-4 h-4 text-slate-500 dark:text-slate-300" />
+                </Link>
+              )}
             </div>
           </div>
         </div>
@@ -262,7 +264,7 @@ export function BottomNav({ items }: BottomNavProps) {
                   "flex items-center justify-center transition-all duration-200 outline-none select-none active:scale-95",
                   isActive
                     ? "bg-[#1E1E22] text-white px-3.5 py-1.5 rounded-full shadow-sm dark:bg-white dark:text-[#1E1E22] gap-1.5"
-                    : "flex-col p-1.5 min-w-[48px] text-[#6B7280] dark:text-gray-400 hover:text-[#1E1E22] dark:hover:text-white"
+                    : "flex-col p-1.5 min-w-[48px] text-slate-600 dark:text-slate-300 hover:text-[#121218] dark:hover:text-white"
                 )}
                 aria-current={isActive ? "page" : undefined}
               >
@@ -308,7 +310,7 @@ export function BottomNav({ items }: BottomNavProps) {
               <button
                 type="button"
                 onClick={() => setDrawerOpen(true)}
-                className="flex flex-col items-center justify-center p-1.5 min-w-[48px] text-[#6B7280] dark:text-gray-400 hover:text-[#1E1E22] dark:hover:text-white transition-all duration-200 outline-none select-none active:scale-95"
+                className="flex flex-col items-center justify-center p-1.5 min-w-[48px] text-slate-600 dark:text-slate-300 hover:text-[#121218] dark:hover:text-white transition-all duration-200 outline-none select-none active:scale-95"
                 aria-label="Open more menu"
               >
                 <div className="relative">

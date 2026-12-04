@@ -45,8 +45,8 @@ export function DeadlineStrip({
               className={cn(
                 "text-caption font-medium tracking-tight",
                 isSelected
-                  ? "text-white/80 dark:text-[#1E1E22]/80"
-                  : "text-[#6B7280] dark:text-gray-400"
+                  ? "text-white/85 dark:text-[#1E1E22]/85"
+                  : "text-slate-600 dark:text-slate-300"
               )}
             >
               {item.dayLabel}

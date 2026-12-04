@@ -44,7 +44,7 @@ export function PillTabs({ tabs, activeTab, onChange, className }: PillTabsProps
                   "w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0",
                   isActive
                     ? "bg-white text-[#1E1E22] shadow-xs"
-                    : "bg-[#EAEAEA] dark:bg-white/20 text-[#6B7280] dark:text-gray-300"
+                    : "bg-[#EAEAEA] dark:bg-white/20 text-slate-700 dark:text-slate-200"
                 )}
               >
                 {tab.count}

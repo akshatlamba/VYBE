@@ -60,7 +60,7 @@ export function Modal({
           // Mobile bottom sheet with slide up
           "rounded-t-[32px] sm:rounded-[28px] max-h-[90vh] flex flex-col",
           // Glass surface styling
-          "bg-white/95 dark:bg-[#1E1E24]/95 backdrop-blur-2xl border-t sm:border border-white/60 dark:border-white/10 shadow-2xl",
+          "bg-white/[0.82] dark:bg-[#14141C]/[0.82] backdrop-blur-2xl backdrop-saturate-[170%] border-t sm:border border-white/65 dark:border-white/15 shadow-2xl",
           maxWidthClasses[maxWidth],
           className
         )}

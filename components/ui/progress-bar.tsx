@@ -21,7 +21,7 @@ export function ProgressBar({
   return (
     <div className={cn("w-full flex flex-col gap-1.5", className)}>
       {(label || showPercentage) && (
-        <div className="flex items-center justify-between text-caption font-semibold text-[#6B7280] dark:text-gray-300">
+        <div className="flex items-center justify-between text-caption font-semibold text-slate-700 dark:text-slate-200">
           {label && <span>{label}</span>}
           {showPercentage && <span className="ml-auto">{Math.round(clamped)}%</span>}
         </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
@@ -25,6 +25,7 @@ import {
   Printer,
 } from "lucide-react";
 import { getOpportunityById, PERSONAS } from "@/lib/data/mock-db";
+import { useAuth } from "@/lib/auth/auth-context";
 import { checkEligibility } from "@/lib/intelligence/eligibility";
 import { calculateFitScore } from "@/lib/intelligence/fit-scorer";
 import { assessReadiness } from "@/lib/intelligence/readiness";
@@ -32,9 +33,32 @@ import { assessReadiness } from "@/lib/intelligence/readiness";
 export default function OpportunityDetailPage() {
   const params = useParams();
   const router = useRouter();
+  const { user } = useAuth();
   const oppId = params.id as string;
-  const opp = getOpportunityById(oppId);
-  const student = PERSONAS.beginner;
+  const [opp, setOpp] = useState(() => getOpportunityById(oppId));
+  const student = {
+    ...PERSONAS.beginner,
+    name: user?.name || PERSONAS.beginner.name,
+    department: user?.department || PERSONAS.beginner.department,
+    academic_year: user?.academic_year || PERSONAS.beginner.academic_year,
+  };
+
+  useEffect(() => {
+    async function loadOpportunity() {
+      try {
+        const res = await fetch(`/api/opportunities/${encodeURIComponent(oppId)}`, {
+          cache: "no-store",
+        });
+        const json = await res.json();
+        if (json.success && json.data) {
+          setOpp(json.data);
+        }
+      } catch {
+        // Offline fallback keeps mock-db item
+      }
+    }
+    loadOpportunity();
+  }, [oppId]);
 
   const [addedToTracker, setAddedToTracker] = useState(false);
   const [showReceiptModal, setShowReceiptModal] = useState(false);
@@ -75,7 +99,7 @@ export default function OpportunityDetailPage() {
   };
 
   return (
-    <div className="flex flex-col gap-8 py-4">
+    <div className="flex flex-col gap-8 py-4 pb-24">
       {/* Back button & Action Row */}
       <div className="flex items-center justify-between">
         <Link
@@ -119,22 +143,22 @@ export default function OpportunityDetailPage() {
             <span className="px-3 py-1 rounded-full text-caption font-semibold bg-black/5 dark:bg-white/10 text-[#1E1E22] dark:text-gray-200">
               {opp.type}
             </span>
-            <span className="text-caption text-[#6B7280] dark:text-gray-400">
+            <span className="text-caption text-slate-600 dark:text-slate-300">
               Verified by {opp.organizer}
             </span>
           </div>
 
-          <div className="text-caption text-gray-500">
+          <div className="text-caption text-slate-600 dark:text-slate-300">
             Last checked: {new Date(opp.last_checked_at).toLocaleDateString()}
           </div>
         </div>
 
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="flex flex-col gap-2 max-w-2xl">
-            <h1 className="text-display font-light tracking-tight text-[#1E1E22] dark:text-white leading-tight">
+            <h1 className="text-display font-light tracking-tight text-[#121218] dark:text-white leading-tight">
               {opp.title}
             </h1>
-            <p className="text-body text-[#6B7280] dark:text-gray-300">
+            <p className="text-body text-slate-600 dark:text-slate-200">
               {opp.description}
             </p>
             <div className="flex items-center gap-2 pt-1 text-small font-semibold text-[#2F6BFF]">
@@ -159,18 +183,18 @@ export default function OpportunityDetailPage() {
                 strokeWidth={9}
                 textClassName="text-h3 font-bold"
               />
-              <span className="text-[11px] font-bold text-gray-500 mt-1 uppercase">
+              <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 mt-1 uppercase">
                 Fit Score
               </span>
             </div>
             <div className="flex flex-col gap-1.5">
-              <div className="text-caption font-bold text-gray-400 uppercase">
+              <div className="text-caption font-bold text-slate-600 dark:text-slate-300 uppercase">
                 Verdict
               </div>
               <span className="px-3 py-1 rounded-full text-caption font-bold bg-[#5BAE75]/15 text-[#2B7343] dark:text-[#78C991] w-fit">
                 {eligibility.eligible ? "Eligible" : "Ineligible"}
               </span>
-              <span className="text-caption text-[#6B7280] dark:text-gray-400">
+              <span className="text-caption text-slate-600 dark:text-slate-300">
                 Readiness: {readiness.readinessPercentage}%
               </span>
             </div>
@@ -184,10 +208,10 @@ export default function OpportunityDetailPage() {
           {/* 1. Fit Breakdown with Reasons */}
           <Card className="flex flex-col gap-5">
             <div className="flex items-center justify-between border-b border-black/5 dark:border-white/5 pb-3">
-              <h2 className="text-h2 font-semibold tracking-tight text-[#1E1E22] dark:text-white">
+              <h2 className="text-h2 font-semibold tracking-tight text-[#121218] dark:text-white">
                 Explainable Fit Breakdown
               </h2>
-              <span className="text-caption text-[#6B7280] dark:text-gray-400 font-mono">
+              <span className="text-caption text-slate-600 dark:text-slate-300 font-mono">
                 Formula: Configurable Design Assumptions
               </span>
             </div>
@@ -202,10 +226,10 @@ export default function OpportunityDetailPage() {
                 { label: "Level (5%)", score: fit.level_score, max: 5 },
               ].map((item) => (
                 <div key={item.label} className="p-3 rounded-2xl bg-white/60 dark:bg-white/5 border border-black/5 dark:border-white/10">
-                  <span className="text-[11px] font-semibold text-gray-500 block truncate">
+                  <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 block truncate">
                     {item.label}
                   </span>
-                  <div className="text-h3 font-bold text-[#1E1E22] dark:text-white mt-0.5">
+                  <div className="text-h3 font-bold text-[#121218] dark:text-white mt-0.5">
                     {item.score} / {item.max}
                   </div>
                 </div>
@@ -213,10 +237,10 @@ export default function OpportunityDetailPage() {
             </div>
 
             <div className="flex flex-col gap-2 pt-2">
-              <h4 className="text-small font-bold text-[#1E1E22] dark:text-white">
+              <h4 className="text-small font-bold text-[#121218] dark:text-white">
                 Explicit Matching Reasons:
               </h4>
-              <ul className="list-disc list-inside text-small text-[#6B7280] dark:text-gray-300 space-y-1">
+              <ul className="list-disc list-inside text-small text-slate-700 dark:text-slate-200 space-y-1">
                 {fit.reasons.map((r, idx) => (
                   <li key={idx}>{r}</li>
                 ))}
@@ -300,7 +324,7 @@ export default function OpportunityDetailPage() {
                       className={`text-caption font-bold px-2.5 py-1 rounded-full ${
                         item.done
                           ? "bg-[#5BAE75]/20 text-[#2B7343] dark:text-[#78C991]"
-                          : "bg-gray-100 dark:bg-white/10 text-gray-500"
+                          : "bg-gray-100 dark:bg-white/10 text-slate-600 dark:text-slate-300"
                       }`}
                     >
                       {item.done ? "Completed" : "Pending"}
@@ -315,7 +339,7 @@ export default function OpportunityDetailPage() {
         {/* Right Column: OPPORTUNITY RECEIPT */}
         <div className="flex flex-col gap-4">
           <div className="sticky top-6">
-            <div className="print-receipt-card p-6 sm:p-7 rounded-[28px] bg-white dark:bg-[#1E1E24] shadow-xl border border-black/10 dark:border-white/10 text-[#1E1E22] dark:text-white flex flex-col gap-5 relative overflow-hidden">
+            <div className="print-receipt-card p-6 sm:p-7 rounded-[28px] bg-white/[0.56] dark:bg-[#14141C]/[0.52] backdrop-blur-2xl backdrop-saturate-[165%] shadow-xl border border-white/65 dark:border-white/[0.14] text-[#1E1E22] dark:text-white flex flex-col gap-5 relative overflow-hidden">
               {/* Receipt Header */}
               <div className="border-b border-dashed border-gray-300 dark:border-gray-700 pb-4 text-center">
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1E1E22] text-white text-caption font-bold mb-2">
@@ -325,7 +349,7 @@ export default function OpportunityDetailPage() {
                 <h3 className="text-h3 font-bold tracking-tight">
                   Verification Proof
                 </h3>
-                <div className="text-[11px] font-mono text-gray-500 mt-1">
+                <div className="text-[11px] font-mono text-slate-600 dark:text-slate-300 mt-1">
                   REF-2026-{opp.id.toUpperCase().replace("-", "")}
                 </div>
               </div>
@@ -344,29 +368,29 @@ export default function OpportunityDetailPage() {
               {/* Receipt Ledger Table */}
               <div className="flex flex-col gap-2.5 text-small border-y border-dashed border-gray-300 dark:border-gray-700 py-4">
                 <div className="flex justify-between">
-                  <span className="text-gray-500">Student:</span>
+                  <span className="text-slate-600 dark:text-slate-300">Student:</span>
                   <span className="font-semibold">{student.name}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-gray-500">Department:</span>
+                  <span className="text-slate-600 dark:text-slate-300">Department:</span>
                   <span className="font-semibold">{student.department}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-gray-500">Academic Year:</span>
+                  <span className="text-slate-600 dark:text-slate-300">Academic Year:</span>
                   <span className="font-semibold">{student.academic_year}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-gray-500">Eligibility Status:</span>
-                  <span className="font-bold text-[#5BAE75]">
+                  <span className="text-slate-600 dark:text-slate-300">Eligibility Status:</span>
+                  <span className="font-bold text-[#2B7343] dark:text-[#78C991]">
                     {eligibility.eligible ? "VERIFIED ELIGIBLE" : "RESTRICTED"}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-gray-500">Fit Index:</span>
+                  <span className="text-slate-600 dark:text-slate-300">Fit Index:</span>
                   <span className="font-bold">{fit.total_score} / 100</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-gray-500">Fee Required:</span>
+                  <span className="text-slate-600 dark:text-slate-300">Fee Required:</span>
                   <span className="font-bold">{opp.cost === 0 ? "₹0.00 (Free)" : `₹${opp.cost}.00`}</span>
                 </div>
               </div>
@@ -374,7 +398,7 @@ export default function OpportunityDetailPage() {
               {/* Receipt Footer */}
               <div
                 suppressHydrationWarning
-                className="text-[11px] text-gray-500 text-center leading-tight"
+                className="text-[11px] text-slate-600 dark:text-slate-300 text-center leading-tight"
               >
                 Generated deterministically by VYBE 2.0 Intelligence Layer.
                 Verification reference: 2026-11-23-PRASUNEX-SIH

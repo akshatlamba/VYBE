@@ -92,7 +92,7 @@ export default function WorldGraphPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search countries, topics, or developments... (Ctrl + K)"
-              className="w-full rounded-full border border-black/10 bg-white/70 py-2.5 pl-10 pr-4 text-xs text-[#1E1E22] placeholder-gray-500 shadow-sm backdrop-blur-xl outline-none transition focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-white/10 dark:bg-[#151628]/80 dark:text-white dark:placeholder-gray-400 dark:shadow-inner"
+              className="w-full rounded-full border border-white/65 bg-white/[0.52] py-2.5 pl-10 pr-4 text-xs text-[#1E1E22] placeholder-slate-500 shadow-sm backdrop-blur-2xl outline-none transition focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-white/[0.14] dark:bg-[#14141F]/[0.48] dark:text-white dark:placeholder-slate-400"
             />
           </div>
 
@@ -102,7 +102,7 @@ export default function WorldGraphPage() {
               <select
                 value={selectedTimeRange}
                 onChange={(e) => setSelectedTimeRange(e.target.value)}
-                className="appearance-none cursor-pointer rounded-full border border-black/10 bg-white/80 px-4 py-2 pr-8 text-xs font-semibold text-[#2D2A32] shadow-sm backdrop-blur-xl outline-none transition hover:border-black/20 dark:border-white/10 dark:bg-[#161626]/90 dark:text-slate-200 dark:hover:border-white/20"
+                className="appearance-none cursor-pointer rounded-full border border-white/65 bg-white/[0.52] px-4 py-2 pr-8 text-xs font-semibold text-[#2D2A32] shadow-sm backdrop-blur-2xl outline-none transition hover:border-black/20 dark:border-white/[0.14] dark:bg-[#14141F]/[0.52] dark:text-slate-200 dark:hover:border-white/25"
               >
                 {TIME_RANGES.map((t) => (
                   <option key={t} value={t} className="bg-white text-black dark:bg-[#121324] dark:text-white">
@@ -117,7 +117,7 @@ export default function WorldGraphPage() {
               <select
                 value={selectedScope}
                 onChange={(e) => setSelectedScope(e.target.value)}
-                className="appearance-none cursor-pointer rounded-full border border-black/10 bg-white/80 px-4 py-2 pr-8 text-xs font-semibold text-[#2D2A32] shadow-sm backdrop-blur-xl outline-none transition hover:border-black/20 dark:border-white/10 dark:bg-[#161626]/90 dark:text-slate-200 dark:hover:border-white/20"
+                className="appearance-none cursor-pointer rounded-full border border-white/65 bg-white/[0.52] px-4 py-2 pr-8 text-xs font-semibold text-[#2D2A32] shadow-sm backdrop-blur-2xl outline-none transition hover:border-black/20 dark:border-white/[0.14] dark:bg-[#14141F]/[0.52] dark:text-slate-200 dark:hover:border-white/25"
               >
                 {SCOPES.map((s) => (
                   <option key={s} value={s} className="bg-white text-black dark:bg-[#121324] dark:text-white">
@@ -147,7 +147,7 @@ export default function WorldGraphPage() {
                   Live
                 </span>
               </div>
-              <p className="text-xs text-[#5E5B63] dark:text-gray-400 font-medium">
+              <p className="text-xs text-slate-600 dark:text-slate-300 font-medium">
                 Explore global developments and their connections
               </p>
             </div>

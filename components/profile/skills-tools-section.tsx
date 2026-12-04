@@ -224,7 +224,7 @@ export function SkillsToolsSection() {
   };
 
   return (
-    <div className="rounded-[28px] p-6 sm:p-8 bg-white/80 dark:bg-[#0D0D14]/90 backdrop-blur-2xl border border-black/5 dark:border-white/10 shadow-[0_12px_40px_rgba(0,0,0,0.06)] dark:shadow-[0_20px_50px_rgba(5,5,12,0.7)] flex flex-col gap-7 transition-all">
+    <div className="rounded-[28px] p-6 sm:p-8 bg-white/[0.48] dark:bg-[#14141C]/[0.46] backdrop-blur-2xl backdrop-saturate-[165%] border border-white/65 dark:border-white/[0.14] shadow-[0_12px_40px_rgba(0,0,0,0.06)] dark:shadow-[0_20px_50px_rgba(5,5,12,0.7)] flex flex-col gap-7 transition-all">
       {/* =========================================================================
           1. HEADER: Pink dot with gradient vertical trail
           ========================================================================= */}
@@ -234,10 +234,10 @@ export function SkillsToolsSection() {
           <div className="w-[1.5px] h-9 bg-gradient-to-b from-[#EC4899] via-[#EC4899]/50 to-transparent mt-1" />
         </div>
         <div>
-          <h2 className="text-xl sm:text-2xl font-black text-[#1E1E22] dark:text-white tracking-tight leading-none">
+          <h2 className="text-xl sm:text-2xl font-black text-[#121218] dark:text-white tracking-tight leading-none">
             Skills &amp; Tools
           </h2>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-gray-400 mt-1.5 font-medium leading-relaxed max-w-md">
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1.5 font-medium leading-relaxed max-w-md">
             The technologies and creative tools I use to bring ideas to life.
           </p>
         </div>
@@ -331,7 +331,7 @@ export function SkillsToolsSection() {
                 </div>
 
                 {/* Tool Name Label */}
-                <span className="text-[11px] sm:text-xs font-bold text-slate-700 dark:text-gray-300 text-center truncate max-w-[84px] group-hover:text-black dark:group-hover:text-white transition-colors">
+                <span className="text-[11px] sm:text-xs font-bold text-slate-700 dark:text-slate-200 text-center truncate max-w-[84px] group-hover:text-black dark:group-hover:text-white transition-colors">
                   {tool.name}
                 </span>
               </div>
@@ -377,7 +377,7 @@ export function SkillsToolsSection() {
                     <h4 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white tracking-tight leading-snug truncate">
                       {skill.title}
                     </h4>
-                    <span className="text-xs text-slate-500 dark:text-[#9CA3AF] font-medium leading-none mt-1 truncate">
+                    <span className="text-xs text-slate-600 dark:text-slate-300 font-medium leading-none mt-1 truncate">
                       {skill.subtitle}
                     </span>
                   </div>
@@ -428,7 +428,7 @@ export function SkillsToolsSection() {
                   placeholder="e.g. Blender, Docker, PyTorch"
                   value={newToolName}
                   onChange={(e) => setNewToolName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-gray-500 outline-none focus:border-purple-500"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/15 text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none focus:border-purple-500"
                 />
               </div>
 

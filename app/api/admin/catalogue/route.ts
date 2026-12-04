@@ -1,24 +1,58 @@
 import { NextRequest, NextResponse } from "next/server";
 import { INITIAL_OPPORTUNITIES, Opportunity } from "@/lib/data/mock-db";
+import {
+  forwardAuthHeaders,
+  isBackendAuthOrClientError,
+  propagateBackendError,
+  requireProxyRole,
+  resolveServerBackendUrl,
+} from "@/lib/api/proxy-auth";
 import { z } from "zod";
 
+export const dynamic = "force-dynamic";
+
 const OpportunityCreateAdminSchema = z.object({
-  title: z.string().min(2),
-  organizer: z.string().min(2),
+  title: z.string().min(2).max(200),
+  organizer: z.string().min(2).max(150),
   type: z.enum(["Hackathon", "Internship", "Research Program", "Fellowship", "Conference"]),
-  source_url: z.string().url(),
+  source_url: z
+    .string()
+    .url()
+    .refine((val) => /^https?:\/\//i.test(val), "Only HTTP(S) URLs are allowed."),
   source_status: z.enum(["sourced", "unverified", "stale"]).default("sourced"),
-  dates: z.string(),
-  deadline: z.string(),
+  dates: z.string().max(120),
+  deadline: z.string().max(120),
   cost: z.number().min(0),
   format: z.enum(["online", "onsite", "hybrid"]),
-  location: z.string(),
+  location: z.string().max(150),
   level: z.enum(["Beginner", "Intermediate", "Advanced", "All Levels"]),
-  description: z.string(),
-  skills: z.array(z.string()),
+  description: z.string().max(5000),
+  skills: z.array(z.string().max(80)).max(30),
 });
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const roleError = requireProxyRole(request, ["admin"]);
+  if (roleError) return roleError;
+
+  const headers = forwardAuthHeaders(request);
+  const backendUrl = resolveServerBackendUrl(request);
+  if (backendUrl) {
+    try {
+      const res = await fetch(`${backendUrl}/admin/catalogue`, {
+        headers,
+        cache: "no-store",
+      });
+      if (res.ok) {
+        return NextResponse.json(await res.json());
+      }
+      if (isBackendAuthOrClientError(res.status)) {
+        return propagateBackendError(res);
+      }
+    } catch {
+      // Backend unreachable fallback only
+    }
+  }
+
   const catalogue = INITIAL_OPPORTUNITIES.map((opp) => {
     const isPast = new Date(opp.deadline).getTime() < Date.now();
     const isStale = opp.source_status === "stale";
@@ -37,8 +71,31 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
+    const roleError = requireProxyRole(request, ["admin"]);
+    if (roleError) return roleError;
+
+    const headers = forwardAuthHeaders(request, { "Content-Type": "application/json" });
     const body = await request.json();
     const validated = OpportunityCreateAdminSchema.parse(body);
+
+    const backendUrl = resolveServerBackendUrl(request);
+    if (backendUrl) {
+      try {
+        const res = await fetch(`${backendUrl}/admin/catalogue`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify(validated),
+        });
+        if (res.ok) {
+          return NextResponse.json(await res.json());
+        }
+        if (isBackendAuthOrClientError(res.status)) {
+          return propagateBackendError(res);
+        }
+      } catch {
+        // Offline fallback
+      }
+    }
 
     const newOpp: Opportunity = {
       id: `opp-admin-${Date.now()}`,
@@ -82,8 +139,31 @@ export async function POST(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
+    const roleError = requireProxyRole(request, ["admin"]);
+    if (roleError) return roleError;
+
+    const headers = forwardAuthHeaders(request, { "Content-Type": "application/json" });
     const body = await request.json();
     const { id, source_status, status } = body;
+
+    const backendUrl = resolveServerBackendUrl(request);
+    if (backendUrl) {
+      try {
+        const res = await fetch(`${backendUrl}/admin/catalogue`, {
+          method: "PATCH",
+          headers,
+          body: JSON.stringify({ id, source_status, status }),
+        });
+        if (res.ok) {
+          return NextResponse.json(await res.json());
+        }
+        if (isBackendAuthOrClientError(res.status)) {
+          return propagateBackendError(res);
+        }
+      } catch {
+        // Offline fallback
+      }
+    }
 
     const opp = INITIAL_OPPORTUNITIES.find((o) => o.id === id);
     if (!opp) {

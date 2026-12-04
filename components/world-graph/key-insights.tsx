@@ -12,7 +12,7 @@ interface KeyInsightsPanelProps {
 export function KeyInsightsPanel({ onExplore, className = "" }: KeyInsightsPanelProps) {
   return (
     <div
-      className={`rounded-[24px] border border-black/10 bg-white/85 p-4 sm:p-5 backdrop-blur-2xl shadow-sm dark:border-white/10 dark:bg-[#161626]/85 dark:shadow-xl flex flex-col justify-between ${className}`}
+      className={`rounded-[24px] border border-white/65 bg-white/[0.48] p-4 sm:p-5 backdrop-blur-2xl backdrop-saturate-[165%] shadow-sm dark:border-white/[0.14] dark:bg-[#14141F]/[0.46] dark:shadow-xl flex flex-col justify-between ${className}`}
     >
       <div className="flex items-center gap-2 pb-2.5 border-b border-black/5 dark:border-white/10">
         <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-500/15 text-sky-600 dark:text-sky-400">
@@ -39,7 +39,7 @@ export function KeyInsightsPanel({ onExplore, className = "" }: KeyInsightsPanel
             <h4 className="text-xs sm:text-sm font-bold text-[#1E1E22] dark:text-white leading-tight truncate">
               SpaceX launches next-gen Starship
             </h4>
-            <p className="mt-1 text-[11px] text-[#5E5B63] dark:text-gray-400 line-clamp-2 leading-relaxed">
+            <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">
               Pushing the boundaries of deep-space exploration and orbital compute.
             </p>
           </div>

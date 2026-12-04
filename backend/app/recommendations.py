@@ -8,13 +8,13 @@ def normalize(value):
 
 
 def get_student_information(student, profile):
-    """Combine the student's available information."""
+    """Combine the student's available information safely even if profile row is absent."""
 
     return {
         "interest": normalize(student.interest),
         "goal": normalize(student.goal),
-        "skills": normalize(profile.skills),
-        "career_goal": normalize(profile.career_goal),
+        "skills": normalize(getattr(profile, "skills", None) if profile else ""),
+        "career_goal": normalize(getattr(profile, "career_goal", None) if profile else ""),
         "level": normalize(student.skill_level)
     }
 

@@ -10,11 +10,47 @@ import {
 import { ApplicationCreateSchema, ApplicationUpdateSchema } from "@/lib/validations/api-schemas";
 import { calculateFitScore } from "@/lib/intelligence/fit-scorer";
 import { assessReadiness } from "@/lib/intelligence/readiness";
+import {
+  forwardAuthHeaders,
+  isBackendAuthOrClientError,
+  propagateBackendError,
+  requireProxyRole,
+  resolveServerBackendUrl,
+} from "@/lib/api/proxy-auth";
+
+export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
+  const roleError = requireProxyRole(request, ["student", "staff", "admin"]);
+  if (roleError) return roleError;
+
+  const headers = forwardAuthHeaders(request);
   const { searchParams } = new URL(request.url);
   const persona = searchParams.get("persona") || "beginner";
+  const studentId = searchParams.get("student_id");
   const student = getStudentProfile(persona);
+
+  const backendUrl = resolveServerBackendUrl(request);
+  if (backendUrl) {
+    try {
+      const qs = new URLSearchParams();
+      if (studentId) qs.set("student_id", studentId);
+      if (searchParams.get("persona")) qs.set("student_key", student.id);
+      const queryStr = qs.toString() ? `?${qs.toString()}` : "";
+      const res = await fetch(
+        `${backendUrl}/applications/${queryStr}`,
+        { headers, cache: "no-store" }
+      );
+      if (res.ok) {
+        return NextResponse.json(await res.json());
+      }
+      if (isBackendAuthOrClientError(res.status)) {
+        return propagateBackendError(res);
+      }
+    } catch {
+      // Offline fallback
+    }
+  }
 
   const apps = getApplicationsByStudent(student.id);
   return NextResponse.json({
@@ -25,8 +61,36 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const roleError = requireProxyRole(request, ["student", "staff", "admin"]);
+    if (roleError) return roleError;
+
+    const headers = forwardAuthHeaders(request, { "Content-Type": "application/json" });
     const body = await request.json();
     const validated = ApplicationCreateSchema.parse(body);
+
+    const backendUrl = resolveServerBackendUrl(request);
+    if (backendUrl) {
+      try {
+        const res = await fetch(`${backendUrl}/applications/`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            opportunity_id: validated.opportunity_id,
+            stage: validated.stage,
+            notes: validated.notes,
+            student_id: body.student_id || 1,
+          }),
+        });
+        if (res.ok) {
+          return NextResponse.json(await res.json());
+        }
+        if (isBackendAuthOrClientError(res.status)) {
+          return propagateBackendError(res);
+        }
+      } catch {
+        // Offline fallback
+      }
+    }
 
     const student = getStudentProfile("beginner");
     const opp = getOpportunityById(validated.opportunity_id);
@@ -70,26 +134,6 @@ export async function POST(request: NextRequest) {
 
     addApplication(newApp);
 
-    // Attempt to sync to FastAPI event_watchlist
-    try {
-      const FASTAPI_BASE_URL =
-        process.env.NEXT_PUBLIC_BACKEND_URL ||
-        process.env.NEXT_PUBLIC_API_URL ||
-        "http://127.0.0.1:8000";
-
-      const numericEventId = parseInt(opp.id.replace(/\D/g, ""), 10) || 1;
-      await fetch(`${FASTAPI_BASE_URL}/events/watchlist`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          student_id: 1,
-          event_id: numericEventId,
-          reminder_enabled: true,
-          stage: validated.stage,
-        }),
-      });
-    } catch {}
-
     return NextResponse.json({
       success: true,
       data: newApp,
@@ -107,8 +151,34 @@ export async function POST(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
+    const roleError = requireProxyRole(request, ["student", "staff", "admin"]);
+    if (roleError) return roleError;
+
+    const headers = forwardAuthHeaders(request, { "Content-Type": "application/json" });
     const body = await request.json();
     const validated = ApplicationUpdateSchema.parse(body);
+
+    const backendUrl = resolveServerBackendUrl(request);
+    if (backendUrl) {
+      try {
+        const res = await fetch(`${backendUrl}/applications/${encodeURIComponent(validated.id)}`, {
+          method: "PATCH",
+          headers,
+          body: JSON.stringify({
+            stage: validated.stage,
+            notes: validated.notes,
+          }),
+        });
+        if (res.ok) {
+          return NextResponse.json(await res.json());
+        }
+        if (isBackendAuthOrClientError(res.status)) {
+          return propagateBackendError(res);
+        }
+      } catch {
+        // Offline fallback
+      }
+    }
 
     const updated = updateApplicationStage(validated.id, validated.stage);
     if (!updated) {

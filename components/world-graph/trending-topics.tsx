@@ -19,7 +19,7 @@ export function TrendingTopicsPanel({
 
   return (
     <div
-      className={`rounded-[24px] border border-black/10 bg-white/85 p-4 sm:p-5 backdrop-blur-2xl shadow-sm dark:border-white/10 dark:bg-[#161626]/85 dark:shadow-xl flex flex-col justify-between ${className}`}
+      className={`rounded-[24px] border border-white/65 bg-white/[0.48] p-4 sm:p-5 backdrop-blur-2xl backdrop-saturate-[165%] shadow-sm dark:border-white/[0.14] dark:bg-[#14141F]/[0.46] dark:shadow-xl flex flex-col justify-between ${className}`}
     >
       {/* Header with Live Pulse Indicator */}
       <div className="flex items-center justify-between pb-3.5 border-b border-black/5 dark:border-white/10">
@@ -37,7 +37,7 @@ export function TrendingTopicsPanel({
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-orange-500" />
               </span>
             </div>
-            <p className="text-[10px] text-[#5E5B63] dark:text-gray-400 font-medium">
+            <p className="text-[10px] text-slate-600 dark:text-slate-300 font-medium">
               Ranked by real-time intelligence velocity
             </p>
           </div>
@@ -91,7 +91,7 @@ export function TrendingTopicsPanel({
                       ? "border-emerald-400/40 bg-emerald-400/15 text-emerald-600 dark:text-emerald-300"
                       : rankNum === 3
                       ? "border-sky-400/40 bg-sky-400/15 text-sky-600 dark:text-sky-300"
-                      : "border-black/10 bg-black/[0.04] text-gray-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-gray-400 group-hover:text-black dark:group-hover:text-gray-200"
+                      : "border-black/10 bg-black/[0.04] text-slate-700 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-300 group-hover:text-black dark:group-hover:text-white"
                   }`}
                 >
                   0{rankNum}
@@ -111,7 +111,7 @@ export function TrendingTopicsPanel({
                   <span className="truncate text-xs sm:text-[13px] font-bold text-[#1E1E22] group-hover:text-indigo-600 dark:text-slate-100 dark:group-hover:text-white transition-colors leading-tight">
                     {topic.name}
                   </span>
-                  <span className="truncate text-[10px] font-medium text-[#6B7280] dark:text-gray-400">
+                  <span className="truncate text-[10px] font-medium text-slate-600 dark:text-slate-300">
                     {topic.volume || "400+ signals"} · {topic.category}
                   </span>
                 </div>
@@ -169,8 +169,8 @@ export function TrendingTopicsPanel({
       </div>
 
       {/* Micro Status Footer */}
-      <div className="pt-2 border-t border-black/5 dark:border-white/[0.06] flex items-center justify-between text-[10px] text-[#6B7280] dark:text-gray-400">
-        <span className="flex items-center gap-1 font-semibold text-[#374151] dark:text-gray-300">
+      <div className="pt-2 border-t border-black/5 dark:border-white/[0.06] flex items-center justify-between text-[10px] text-slate-600 dark:text-slate-300">
+        <span className="flex items-center gap-1 font-semibold text-slate-800 dark:text-slate-200">
           <Zap className="h-3 w-3 text-amber-500 dark:text-amber-400" />
           Live Velocity Feed
         </span>

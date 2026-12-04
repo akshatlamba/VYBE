@@ -1,11 +1,17 @@
 from datetime import datetime, timedelta
-from urllib.parse import urlparse
+import json
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 from sqlalchemy import desc
 
+from app.auth import (
+    extract_claim_role,
+    require_authenticated_student,
+    require_claims,
+    verify_student_ownership,
+)
 from app.database.connection import get_db
 from app.database.models import (
     Student,
@@ -13,6 +19,14 @@ from app.database.models import (
     CommunityComment,
     CommunityVote,
     CommunityReport,
+    CommunityChannel,
+    CommunityChannelMessage,
+)
+from app.security import (
+    get_client_ip,
+    rate_limiter,
+    sanitize_text,
+    validate_safe_http_url,
 )
 
 router = APIRouter()
@@ -29,10 +43,15 @@ class PostCreate(BaseModel):
     content: str = Field(min_length=5, max_length=3000)
     source_url: str | None = Field(default=None, max_length=1000)
 
+    @field_validator("signal_id", mode="before")
+    @classmethod
+    def clean_signal_id(cls, value):
+        return sanitize_text(value, max_length=100)
+
     @field_validator("content")
     @classmethod
     def clean_content(cls, value):
-        value = value.strip()
+        value = sanitize_text(value) or ""
         if len(value) < 5:
             raise ValueError("Please write at least 5 characters.")
         return value
@@ -47,12 +66,7 @@ class PostCreate(BaseModel):
     @field_validator("source_url")
     @classmethod
     def validate_source_url(cls, value):
-        if value:
-            value = value.strip()
-            parsed = urlparse(value)
-            if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-                raise ValueError("Source URL must be a valid HTTP or HTTPS link.")
-        return value
+        return validate_safe_http_url(value)
 
 
 class CommentCreate(BaseModel):
@@ -63,7 +77,7 @@ class CommentCreate(BaseModel):
     @field_validator("content")
     @classmethod
     def clean_content(cls, value):
-        value = value.strip()
+        value = sanitize_text(value) or ""
         if len(value) < 2:
             raise ValueError("Comment is too short.")
         return value
@@ -79,6 +93,11 @@ class ReportCreate(BaseModel):
     target_id: int = Field(gt=0)
     reason: str
     details: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("details", mode="before")
+    @classmethod
+    def clean_details(cls, value):
+        return sanitize_text(value, max_length=1000)
 
     @field_validator("target_type")
     @classmethod
@@ -180,7 +199,13 @@ def comment_to_dict(comment, db):
 # ==========================================
 
 @router.post("/posts")
-def create_post(payload: PostCreate, db: Session = Depends(get_db)):
+def create_post(
+    payload: PostCreate,
+    claims: dict = Depends(require_claims),
+    current_student: Student = Depends(require_authenticated_student),
+    db: Session = Depends(get_db),
+):
+    verify_student_ownership(payload.student_id, current_student, claims)
     require_student(db, payload.student_id)
 
     check_rate_limit(
@@ -269,8 +294,11 @@ def get_posts(
 def create_comment(
     post_id: int,
     payload: CommentCreate,
+    claims: dict = Depends(require_claims),
+    current_student: Student = Depends(require_authenticated_student),
     db: Session = Depends(get_db),
 ):
+    verify_student_ownership(payload.student_id, current_student, claims)
     require_student(db, payload.student_id)
 
     post = (
@@ -381,8 +409,11 @@ def get_comments(post_id: int, db: Session = Depends(get_db)):
 def toggle_vote(
     post_id: int,
     payload: VoteCreate,
+    claims: dict = Depends(require_claims),
+    current_student: Student = Depends(require_authenticated_student),
     db: Session = Depends(get_db),
 ):
+    verify_student_ownership(payload.student_id, current_student, claims)
     require_student(db, payload.student_id)
 
     post = (
@@ -438,8 +469,11 @@ def toggle_vote(
 @router.post("/reports")
 def create_report(
     payload: ReportCreate,
+    claims: dict = Depends(require_claims),
+    current_student: Student = Depends(require_authenticated_student),
     db: Session = Depends(get_db),
 ):
+    verify_student_ownership(payload.reporter_student_id, current_student, claims)
     require_student(db, payload.reporter_student_id)
 
     check_rate_limit(
@@ -500,4 +534,219 @@ def create_report(
         "message": "Report submitted for review.",
         "report_id": report.id,
         "status": report.status,
+    }
+
+
+# ==========================================
+# DISCORD-STYLE COMMUNITY CHANNELS & FEED
+# ==========================================
+
+class ChannelMessageCreate(BaseModel):
+    author_name: str = Field(min_length=1, max_length=100)
+    author_role: str = "builder"
+    author_role_label: str | None = "YOU"
+    avatar_url: str | None = Field(default=None, max_length=500)
+    initials: str = Field(min_length=1, max_length=10)
+    content: str = Field(min_length=1, max_length=3000)
+
+    @field_validator("author_name", "author_role_label", "initials", "content", mode="before")
+    @classmethod
+    def clean_fields(cls, value):
+        return sanitize_text(value)
+
+    @field_validator("avatar_url")
+    @classmethod
+    def check_avatar_url(cls, value):
+        if value is None or value == "":
+            return None
+        value = str(value).strip()
+        if value.startswith("/avatars/") and ".." not in value:
+            return value
+        return validate_safe_http_url(value)
+
+
+class MessageReactionPayload(BaseModel):
+    emoji: str = Field(min_length=1, max_length=16)
+
+
+def _serialize_channel(ch: CommunityChannel) -> dict:
+    try:
+        speakers = json.loads(ch.active_speakers_json) if ch.active_speakers_json else None
+    except Exception:
+        speakers = None
+    return {
+        "id": ch.slug,
+        "name": ch.name,
+        "category": ch.category,
+        "type": ch.channel_type,
+        "unread": ch.unread,
+        "topic": ch.topic,
+        "activeSpeakers": speakers,
+    }
+
+
+def _serialize_channel_message(msg: CommunityChannelMessage) -> dict:
+    try:
+        snippet = json.loads(msg.code_snippet_json) if msg.code_snippet_json else None
+    except Exception:
+        snippet = None
+    try:
+        embed = json.loads(msg.embed_json) if msg.embed_json else None
+    except Exception:
+        embed = None
+    try:
+        reactions = json.loads(msg.reactions_json) if msg.reactions_json else []
+    except Exception:
+        reactions = []
+
+    return {
+        "id": msg.slug,
+        "channelId": msg.channel_slug,
+        "authorName": msg.author_name,
+        "authorRole": msg.author_role,
+        "authorRoleLabel": msg.author_role_label,
+        "avatarUrl": msg.avatar_url,
+        "initials": msg.initials,
+        "timestamp": msg.timestamp_label,
+        "content": msg.content,
+        "isBot": msg.is_bot,
+        "codeSnippet": snippet,
+        "embed": embed,
+        "reactions": reactions,
+    }
+
+
+@router.get("/channels")
+def list_community_channels(db: Session = Depends(get_db)):
+    channels = db.query(CommunityChannel).order_by(CommunityChannel.sort_order.asc()).all()
+    msgs = db.query(CommunityChannelMessage).order_by(CommunityChannelMessage.id.asc()).all()
+
+    messages_by_channel: dict[str, list[dict]] = {ch.slug: [] for ch in channels}
+    for msg in msgs:
+        messages_by_channel.setdefault(msg.channel_slug, []).append(_serialize_channel_message(msg))
+
+    return {
+        "success": True,
+        "channels": [_serialize_channel(ch) for ch in channels],
+        "messages_by_channel": messages_by_channel,
+    }
+
+
+@router.get("/channels/{channel_slug}/messages")
+def get_channel_messages(channel_slug: str, db: Session = Depends(get_db)):
+    channel = db.query(CommunityChannel).filter(CommunityChannel.slug == channel_slug).first()
+    if not channel:
+        raise HTTPException(status_code=404, detail="Channel not found.")
+    msgs = (
+        db.query(CommunityChannelMessage)
+        .filter(CommunityChannelMessage.channel_slug == channel_slug)
+        .order_by(CommunityChannelMessage.id.asc())
+        .all()
+    )
+    return {
+        "success": True,
+        "data": [_serialize_channel_message(m) for m in msgs],
+    }
+
+
+@router.post("/channels/{channel_slug}/messages")
+def post_channel_message(
+    channel_slug: str,
+    payload: ChannelMessageCreate,
+    request: Request,
+    claims: dict = Depends(require_claims),
+    current_student: Student = Depends(require_authenticated_student),
+    db: Session = Depends(get_db),
+):
+    rate_limiter.check(
+        f"channel_msg:{current_student.id}:{get_client_ip(request)}",
+        limit=30,
+        window_seconds=60,
+    )
+    channel = db.query(CommunityChannel).filter(CommunityChannel.slug == channel_slug).first()
+    if not channel:
+        raise HTTPException(status_code=404, detail="Channel not found.")
+
+    role = extract_claim_role(claims)
+    if role in {"staff", "admin"}:
+        safe_author_name = (payload.author_name or current_student.name or "Mentor").strip()
+        safe_role = payload.author_role if payload.author_role in {"student", "builder", "mentor", "staff", "admin"} else "mentor"
+        safe_label = payload.author_role_label
+    else:
+        safe_author_name = (current_student.name or payload.author_name or "Student").strip()
+        safe_role = payload.author_role if payload.author_role in {"student", "builder"} else "builder"
+        raw_label = (payload.author_role_label or "YOU").strip()
+        safe_label = "YOU" if raw_label.upper() in {"BOT", "ADMIN", "STAFF", "MENTOR"} else raw_label[:20]
+
+    msg = CommunityChannelMessage(
+        slug=f"msg-{int(datetime.utcnow().timestamp() * 1000)}",
+        channel_slug=channel_slug,
+        author_name=safe_author_name,
+        author_role=safe_role,
+        author_role_label=safe_label,
+        avatar_url=payload.avatar_url,
+        initials=(payload.initials or safe_author_name[:2]).strip()[:10],
+        timestamp_label="Today at " + datetime.now().strftime("%I:%M %p").lstrip("0"),
+        content=(payload.content or "").strip(),
+        reactions_json="[]",
+    )
+    db.add(msg)
+    db.commit()
+    db.refresh(msg)
+    return {
+        "success": True,
+        "data": _serialize_channel_message(msg),
+    }
+
+
+@router.post("/messages/{msg_slug}/react")
+def toggle_channel_message_reaction(
+    msg_slug: str,
+    payload: MessageReactionPayload,
+    request: Request,
+    claims: dict = Depends(require_claims),
+    current_student: Student = Depends(require_authenticated_student),
+    db: Session = Depends(get_db),
+):
+    rate_limiter.check(
+        f"channel_react:{current_student.id}:{get_client_ip(request)}",
+        limit=60,
+        window_seconds=60,
+    )
+    msg = (
+        db.query(CommunityChannelMessage)
+        .filter(CommunityChannelMessage.slug == msg_slug)
+        .first()
+    )
+    if not msg:
+        raise HTTPException(status_code=404, detail="Message not found.")
+
+    try:
+        reactions = json.loads(msg.reactions_json) if msg.reactions_json else []
+    except Exception:
+        reactions = []
+
+    found = False
+    updated_reactions = []
+    for r in reactions:
+        if r.get("emoji") == payload.emoji:
+            found = True
+            if r.get("userReacted"):
+                new_count = int(r.get("count", 1)) - 1
+                if new_count > 0:
+                    updated_reactions.append({**r, "count": new_count, "userReacted": False})
+            else:
+                updated_reactions.append({**r, "count": int(r.get("count", 0)) + 1, "userReacted": True})
+        else:
+            updated_reactions.append(r)
+
+    if not found:
+        updated_reactions.append({"emoji": payload.emoji, "count": 1, "userReacted": True})
+
+    msg.reactions_json = json.dumps(updated_reactions)
+    db.commit()
+    db.refresh(msg)
+    return {
+        "success": True,
+        "data": _serialize_channel_message(msg),
     }

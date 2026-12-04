@@ -1,13 +1,20 @@
 import re
 import json
-from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, field_validator
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
 from app.database.connection import get_db
 from app.database.models import Student, StudentProfile
-from app.auth import get_current_student, verify_student_ownership
+from app.auth import (
+    extract_claim_role,
+    issue_session_token,
+    require_authenticated_student,
+    require_claims,
+    verify_student_ownership,
+)
+from app.security import get_client_ip, rate_limiter, sanitize_text
 
 router = APIRouter()
 
@@ -17,11 +24,11 @@ router = APIRouter()
 # ==========================================
 
 class StudentCreate(BaseModel):
-    name: str
-    email: str
-    interest: str
-    skill_level: str
-    goal: str
+    name: str = Field(min_length=2, max_length=100)
+    email: str = Field(min_length=5, max_length=254)
+    interest: str = Field(min_length=2, max_length=100)
+    skill_level: str = Field(min_length=2, max_length=50)
+    goal: str = Field(min_length=2, max_length=500)
 
     @field_validator("email")
     @classmethod
@@ -31,12 +38,25 @@ class StudentCreate(BaseModel):
             raise ValueError("Please provide a valid email address.")
         return value
 
+    @field_validator("name", "interest", "skill_level", "goal")
+    @classmethod
+    def clean_fields(cls, value: str) -> str:
+        cleaned = sanitize_text(value)
+        if not cleaned:
+            raise ValueError("Field cannot be empty.")
+        return cleaned
+
 
 class StudentUpdate(BaseModel):
-    name: str | None = None
-    interest: str | None = None
-    skill_level: str | None = None
-    goal: str | None = None
+    name: str | None = Field(default=None, min_length=2, max_length=100)
+    interest: str | None = Field(default=None, min_length=2, max_length=100)
+    skill_level: str | None = Field(default=None, min_length=2, max_length=50)
+    goal: str | None = Field(default=None, min_length=2, max_length=500)
+
+    @field_validator("name", "interest", "skill_level", "goal")
+    @classmethod
+    def clean_optional_fields(cls, value: str | None) -> str | None:
+        return sanitize_text(value)
 
 
 class StudentProfileCreate(BaseModel):
@@ -219,8 +239,16 @@ def pack_profile_metadata(payload: StudentProfileCreate | StudentProfileUpdate, 
 # ==========================================
 
 @router.get("/")
-def get_students(db: Session = Depends(get_db)):
-    students = db.query(Student).all()
+def get_students(
+    db: Session = Depends(get_db),
+    claims: dict = Depends(require_claims),
+    current_student: Student = Depends(require_authenticated_student),
+):
+    if extract_claim_role(claims) in ("admin", "staff"):
+        students = db.query(Student).all()
+    else:
+        students = [current_student]
+
     return {
         "total_students": len(students),
         "students": [
@@ -230,10 +258,10 @@ def get_students(db: Session = Depends(get_db)):
                 "email": s.email,
                 "interest": s.interest,
                 "skill_level": s.skill_level,
-                "goal": s.goal
+                "goal": s.goal,
             }
             for s in students
-        ]
+        ],
     }
 
 
@@ -245,13 +273,14 @@ def get_students(db: Session = Depends(get_db)):
 def get_student(
     student_id: int,
     db: Session = Depends(get_db),
-    current_student: Student | None = Depends(get_current_student)
+    claims: dict = Depends(require_claims),
+    current_student: Student = Depends(require_authenticated_student),
 ):
     student = db.query(Student).filter(Student.id == student_id).first()
     if not student:
         raise HTTPException(status_code=404, detail="Student not found.")
-    
-    verify_student_ownership(student_id, current_student)
+
+    verify_student_ownership(student_id, current_student, claims)
     profile = db.query(StudentProfile).filter(StudentProfile.student_id == student_id).first()
     return parse_dna_profile(student, profile)
 
@@ -263,8 +292,12 @@ def get_student(
 @router.post("/")
 def create_student(
     student: StudentCreate,
-    db: Session = Depends(get_db)
+    request: Request,
+    db: Session = Depends(get_db),
 ):
+    client_ip = get_client_ip(request)
+    rate_limiter.check(f"register:{client_ip}", limit=10, window_seconds=60)
+
     normalized_email = str(student.email).strip().lower()
 
     existing_student = db.query(Student).filter(
@@ -274,7 +307,7 @@ def create_student(
     if existing_student:
         raise HTTPException(
             status_code=409,
-            detail="This email is already registered."
+            detail="This email is already registered.",
         )
 
     new_student = Student(
@@ -282,7 +315,7 @@ def create_student(
         email=normalized_email,
         interest=student.interest,
         skill_level=student.skill_level,
-        goal=student.goal
+        goal=student.goal,
     )
 
     try:
@@ -293,20 +326,22 @@ def create_student(
         db.rollback()
         raise HTTPException(
             status_code=409,
-            detail="This email is already registered."
+            detail="This email is already registered.",
         )
     except Exception:
         db.rollback()
         raise HTTPException(
             status_code=500,
-            detail="Student registration failed."
+            detail="Student registration failed.",
         )
 
+    token = issue_session_token(new_student.id, new_student.email, new_student.name, role="student")
     return {
         "message": "Student registered successfully!",
         "student_id": new_student.id,
         "name": new_student.name,
-        "email": new_student.email
+        "email": new_student.email,
+        "access_token": token,
     }
 
 
@@ -319,9 +354,10 @@ def update_student(
     student_id: int,
     payload: StudentUpdate,
     db: Session = Depends(get_db),
-    current_student: Student | None = Depends(get_current_student)
+    claims: dict = Depends(require_claims),
+    current_student: Student = Depends(require_authenticated_student),
 ):
-    verify_student_ownership(student_id, current_student)
+    verify_student_ownership(student_id, current_student, claims)
     student = db.query(Student).filter(Student.id == student_id).first()
     if not student:
         raise HTTPException(status_code=404, detail="Student not found.")
@@ -344,20 +380,21 @@ def update_student(
 def get_student_profile(
     student_id: int,
     db: Session = Depends(get_db),
-    current_student: Student | None = Depends(get_current_student)
+    claims: dict = Depends(require_claims),
+    current_student: Student = Depends(require_authenticated_student),
 ):
     student = db.query(Student).filter(Student.id == student_id).first()
     if not student:
         raise HTTPException(status_code=404, detail="Student not found.")
 
-    verify_student_ownership(student_id, current_student)
+    verify_student_ownership(student_id, current_student, claims)
     profile = db.query(StudentProfile).filter(
         StudentProfile.student_id == student_id
     ).first()
 
     return {
         "success": True,
-        "profile": parse_dna_profile(student, profile)
+        "profile": parse_dna_profile(student, profile),
     }
 
 
@@ -371,19 +408,19 @@ def upsert_student_profile(
     student_id: int,
     profile_data: StudentProfileCreate,
     db: Session = Depends(get_db),
-    current_student: Student | None = Depends(get_current_student)
+    claims: dict = Depends(require_claims),
+    current_student: Student = Depends(require_authenticated_student),
 ):
     student = db.query(Student).filter(Student.id == student_id).first()
     if not student:
         raise HTTPException(status_code=404, detail="Student not found.")
 
-    verify_student_ownership(student_id, current_student)
+    verify_student_ownership(student_id, current_student, claims)
 
     profile = db.query(StudentProfile).filter(
         StudentProfile.student_id == student_id
     ).first()
 
-    # Format skills to string if passed as list
     skills_str = profile_data.skills
     if isinstance(skills_str, list):
         skills_str = ", ".join(skills_str)
@@ -391,22 +428,20 @@ def upsert_student_profile(
     packed_exp = pack_profile_metadata(profile_data, profile.experience if profile else None)
 
     if profile:
-        # Update existing profile
         if profile_data.skills is not None:
             profile.skills = skills_str
         if profile_data.career_goal is not None:
-            profile.career_goal = profile_data.career_goal
+            profile.career_goal = sanitize_text(profile_data.career_goal, 150)
         if profile_data.learning_preference is not None:
-            profile.learning_preference = profile_data.learning_preference
+            profile.learning_preference = sanitize_text(profile_data.learning_preference, 100)
         profile.experience = packed_exp
     else:
-        # Create new profile
         profile = StudentProfile(
             student_id=student_id,
             skills=skills_str,
             experience=packed_exp,
-            career_goal=profile_data.career_goal,
-            learning_preference=profile_data.learning_preference
+            career_goal=sanitize_text(profile_data.career_goal, 150),
+            learning_preference=sanitize_text(profile_data.learning_preference, 100),
         )
         db.add(profile)
 
@@ -416,7 +451,7 @@ def upsert_student_profile(
     return {
         "success": True,
         "message": "Student DNA profile saved successfully!",
-        "profile": parse_dna_profile(student, profile)
+        "profile": parse_dna_profile(student, profile),
     }
 
 
@@ -429,13 +464,14 @@ def patch_student_profile(
     student_id: int,
     profile_data: StudentProfileUpdate,
     db: Session = Depends(get_db),
-    current_student: Student | None = Depends(get_current_student)
+    claims: dict = Depends(require_claims),
+    current_student: Student = Depends(require_authenticated_student),
 ):
     student = db.query(Student).filter(Student.id == student_id).first()
     if not student:
         raise HTTPException(status_code=404, detail="Student not found.")
 
-    verify_student_ownership(student_id, current_student)
+    verify_student_ownership(student_id, current_student, claims)
 
     profile = db.query(StudentProfile).filter(
         StudentProfile.student_id == student_id

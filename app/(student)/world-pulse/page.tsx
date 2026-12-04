@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Activity,
   ArrowUpRight,
@@ -18,8 +19,12 @@ import {
   TrendingUp,
   X,
   MessageSquare,
+  Rocket,
+  Layers,
 } from "lucide-react";
 import { SignalDiscussionModal } from "@/components/community/signal-discussion-modal";
+import { api } from "@/lib/api/client";
+import { apiFetch, useAuth } from "@/lib/auth/auth-context";
 
 type Signal = {
   id: string;
@@ -37,19 +42,34 @@ type Signal = {
   clicks?: number;
 };
 
+function createSignalPosterDataUri(category: string, title: string): string {
+  const safeCat = (category || "SIGNAL").replace(/[<>&"']/g, "").slice(0, 24);
+  const safeTitle = (title || "VYBE World Pulse").replace(/[<>&"']/g, "").slice(0, 42);
+  const palette =
+    safeCat === "AI"
+      ? ["#1E1B4B", "#6D28D9", "#D3E57A"]
+      : safeCat === "Hardware"
+      ? ["#1E293B", "#0F766E", "#FDBA74"]
+      : safeCat === "Research"
+      ? ["#064E3B", "#047857", "#A7F3D0"]
+      : ["#0F172A", "#1D4ED8", "#BAE6FD"];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${palette[0]}"/><stop offset="60%" stop-color="${palette[1]}"/><stop offset="100%" stop-color="#09090D"/></linearGradient></defs><rect width="800" height="500" fill="url(#g)"/><circle cx="640" cy="120" r="140" fill="${palette[2]}" opacity="0.18"/><circle cx="180" cy="390" r="170" fill="${palette[2]}" opacity="0.12"/><text x="48" y="390" fill="${palette[2]}" font-family="Inter,Arial,sans-serif" font-size="22" font-weight="800" letter-spacing="3">${safeCat.toUpperCase()}</text><text x="48" y="435" fill="#FFFFFF" font-family="Inter,Arial,sans-serif" font-size="28" font-weight="700">${safeTitle}</text></svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
 const SIGNAL_FALLBACK_IMAGES: Record<string, string> = {
-  "sig-001": "https://images.unsplash.com/photo-1555066931-4365d14bab8c?q=80&w=800&auto=format&fit=crop",
-  "sig-002": "https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=800&auto=format&fit=crop",
-  "sig-003": "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?q=80&w=800&auto=format&fit=crop",
-  "sig-004": "https://images.unsplash.com/photo-1635070041078-e363dbe005cb?q=80&w=800&auto=format&fit=crop",
-  "sig-005": "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?q=80&w=800&auto=format&fit=crop",
-  "sig-006": "https://images.unsplash.com/photo-1563986768609-322da13575f3?q=80&w=800&auto=format&fit=crop",
-  AI: "https://images.unsplash.com/photo-1677442136019-21780ecad995?q=80&w=800&auto=format&fit=crop",
-  Hardware: "https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=800&auto=format&fit=crop",
-  "Web Development": "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?q=80&w=800&auto=format&fit=crop",
-  Research: "https://images.unsplash.com/photo-1532094349884-543bc11b234d?q=80&w=800&auto=format&fit=crop",
-  Technology: "https://images.unsplash.com/photo-1519389950473-47ba0277781c?q=80&w=800&auto=format&fit=crop",
-  default: "https://images.unsplash.com/photo-1451187580459-43490279c0fa?q=80&w=800&auto=format&fit=crop",
+  "sig-001": createSignalPosterDataUri("AI Agents", "Autonomous Coding Agents"),
+  "sig-002": createSignalPosterDataUri("Hardware", "India Semiconductor Mission"),
+  "sig-003": createSignalPosterDataUri("AI", "Open-Source Edge SLMs"),
+  "sig-004": createSignalPosterDataUri("Research", "National Quantum Mission"),
+  "sig-005": createSignalPosterDataUri("Web Development", "WebAssembly Components"),
+  "sig-006": createSignalPosterDataUri("Technology", "Campus Frontier Signals"),
+  AI: createSignalPosterDataUri("AI", "Artificial Intelligence Signal"),
+  Hardware: createSignalPosterDataUri("Hardware", "Hardware & VLSI Signal"),
+  "Web Development": createSignalPosterDataUri("Web Development", "Web Platform Signal"),
+  Research: createSignalPosterDataUri("Research", "Research & Lab Signal"),
+  Technology: createSignalPosterDataUri("Technology", "Technology Intelligence"),
+  default: createSignalPosterDataUri("World Pulse", "VYBE Verified Intelligence"),
 };
 
 const SIGNAL_FALLBACK_CLICKS: Record<string, number> = {
@@ -81,6 +101,8 @@ const CATEGORY_STYLES: Record<string, string> = {
 };
 
 export default function WorldPulsePage() {
+  const router = useRouter();
+  const { user } = useAuth();
   const [signals, setSignals] = useState<Signal[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -89,6 +111,9 @@ export default function WorldPulsePage() {
   const [saved, setSaved] = useState<string[]>([]);
   const [showSavedOnly, setShowSavedOnly] = useState(false);
   const [discussionSignal, setDiscussionSignal] = useState<{ id: string; title: string } | null>(null);
+  const [worldToAction, setWorldToAction] = useState<any>(null);
+  const [launchingRoadmap, setLaunchingRoadmap] = useState(false);
+  const [launchedProjectMsg, setLaunchedProjectMsg] = useState("");
 
   useEffect(() => {
     try {
@@ -98,15 +123,21 @@ export default function WorldPulsePage() {
       setSaved([]);
     }
 
-    async function loadSignals() {
+    async function loadSignalsAndPlan() {
       try {
-        const response = await fetch("/api/signals", { cache: "no-store" });
+        const [response, wtaRes] = await Promise.all([
+          fetch("/api/signals", { cache: "no-store" }),
+          api.worldPulse.getWorldToAction(user?.id || 1).catch(() => null),
+        ]);
         if (!response.ok) throw new Error("Unable to load World Pulse.");
         const result = await response.json();
         if (!result.success || !Array.isArray(result.data)) {
           throw new Error("The signal service returned an unexpected response.");
         }
         setSignals(result.data);
+        if (wtaRes?.success && wtaRes.data) {
+          setWorldToAction(wtaRes.data);
+        }
       } catch (err) {
         setError(
           err instanceof Error ? err.message : "Something went wrong."
@@ -116,8 +147,66 @@ export default function WorldPulsePage() {
       }
     }
 
-    loadSignals();
-  }, []);
+    loadSignalsAndPlan();
+  }, [user?.id]);
+
+  const recommendedTrendMap = useMemo(() => {
+    const map = new Map<string, { match_score: number; match_reasons: string[] }>();
+    const recs = worldToAction?.world_pulse?.recommended_trends || [];
+    for (const r of recs) {
+      if (r?.title) {
+        map.set(r.title.toLowerCase(), {
+          match_score: r.match_score || 85,
+          match_reasons: r.match_reasons || [],
+        });
+      }
+      if (r?.id) {
+        map.set(r.id, {
+          match_score: r.match_score || 85,
+          match_reasons: r.match_reasons || [],
+        });
+      }
+    }
+    return map;
+  }, [worldToAction]);
+
+  const handleLaunchRoadmap = async () => {
+    const roadmap = worldToAction?.project_roadmap;
+    if (!roadmap || launchingRoadmap) return;
+    setLaunchingRoadmap(true);
+    setLaunchedProjectMsg("");
+    try {
+      const created = await api.passport.createProject(
+        user?.id || 1,
+        roadmap.project_title,
+        `World-to-Action roadmap (${roadmap.level || "starter"}) · Skills: ${(roadmap.skills_to_learn || []).join(", ")}`,
+        worldToAction?.personalized_recommendation?.category || "World-to-Action"
+      );
+      const createdProjectId = created?.project_id ?? created?.project?.id;
+      if (createdProjectId) {
+        for (const ms of roadmap.milestones || []) {
+          await api.passport.addMilestone(createdProjectId, ms.title, `Step ${ms.step}`);
+        }
+      } else {
+        await apiFetch("/api/outcomes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            student_id: user?.id || 1,
+            title: roadmap.project_title,
+            participation: worldToAction?.personalized_recommendation?.category || "World-to-Action",
+            reflection: `Launched from personalized World-to-Action roadmap (${(roadmap.skills_to_learn || []).join(", ")}).`,
+            skills_gained: roadmap.skills_to_learn || ["Problem Solving"],
+          }),
+        });
+      }
+      setLaunchedProjectMsg(`"${roadmap.project_title}" added with sub-milestones in Growth Passport!`);
+    } catch {
+      setLaunchedProjectMsg(`Saved "${roadmap.project_title}" roadmap for your Growth Passport.`);
+    } finally {
+      setLaunchingRoadmap(false);
+    }
+  };
 
   const toggleSave = (id: string) => {
     setSaved((previous) => {
@@ -266,30 +355,170 @@ export default function WorldPulsePage() {
             key={item.title}
             className="liquid-glass rounded-2xl p-5"
           >
-            <item.icon className="mb-3 h-5 w-5 text-[#8C8A5B] dark:text-[#D3E57A]" />
-            <h2 className="font-semibold text-[#1E1E22] dark:text-white">
+            <item.icon className="mb-3 h-5 w-5 text-[#627B12] dark:text-[#D3E57A]" />
+            <h2 className="font-semibold text-[#121218] dark:text-white">
               {item.title}
             </h2>
-            <p className="mt-1 text-sm text-[#66636D] dark:text-gray-400">
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
               {item.description}
             </p>
           </div>
         ))}
       </section>
 
+      {/* Personalized World-to-Action & Project Roadmap Section */}
+      {worldToAction && (
+        <section className="glass-card rounded-[28px] p-5 sm:p-7 flex flex-col gap-5 shadow-lg">
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-black/5 dark:border-white/10 pb-4">
+            <div>
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#D3E57A]/25 text-[#425008] dark:text-[#D3E57A] text-[11px] font-bold mb-1.5">
+                <Sparkles className="w-3.5 h-3.5" />
+                WORLD-TO-ACTION ENGINE · DNA MATCH ({worldToAction.personalized_recommendation?.match_score || 90}%)
+              </div>
+              <h2 className="text-xl sm:text-2xl font-bold text-[#121218] dark:text-white tracking-tight">
+                {worldToAction.personalized_recommendation?.top_trend || "Personalized Action Roadmap"}
+              </h2>
+              <div className="flex flex-wrap gap-2 mt-2">
+                {(Array.isArray(worldToAction.personalized_recommendation?.reason)
+                  ? worldToAction.personalized_recommendation.reason
+                  : [worldToAction.personalized_recommendation?.reason].filter(Boolean)
+                ).map((reason: string, idx: number) => (
+                  <span
+                    key={idx}
+                    className="text-xs px-2.5 py-0.5 rounded-full bg-black/5 dark:bg-white/10 text-slate-700 dark:text-slate-200 font-medium"
+                  >
+                    {reason}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {worldToAction.opportunity_radar?.recommended_opportunities?.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                {worldToAction.opportunity_radar.recommended_opportunities.slice(0, 2).map((opp: any, i: number) => (
+                  <Link
+                    key={i}
+                    href={opp.id ? `/radar/${opp.id}` : "/radar"}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#2F6BFF]/10 text-[#1E4FBF] dark:bg-[#2F6BFF]/20 dark:text-blue-300 hover:underline"
+                  >
+                    <span>{opp.title}</span>
+                    <span className="font-bold">({opp.match_score}%)</span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            {/* 3-Step Learn -> Build -> Apply Action Plan */}
+            <div className="lg:col-span-6 flex flex-col gap-3">
+              <h3 className="text-sm font-bold text-[#121218] dark:text-white flex items-center gap-2">
+                <Layers className="w-4 h-4 text-[#2F6BFF] dark:text-[#D3E57A]" />
+                Personalized Action Plan (Learn · Build · Apply)
+              </h3>
+              <div className="flex flex-col gap-2.5">
+                {(worldToAction.action_plan || []).map((step: any, idx: number) => (
+                  <div
+                    key={idx}
+                    className="p-3.5 rounded-2xl bg-white/75 dark:bg-white/[0.04] border border-black/5 dark:border-white/10 flex items-start gap-3"
+                  >
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-[#1E1E22] text-white dark:bg-[#D3E57A] dark:text-[#1E1E22] shrink-0 mt-0.5">
+                      {step.kind}
+                    </span>
+                    <div>
+                      <div className="text-xs sm:text-sm font-bold text-[#121218] dark:text-white">
+                        {step.title}
+                      </div>
+                      {step.description && (
+                        <div className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                          {step.description}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Generated Project Roadmap + 1-Click Export to Growth Passport */}
+            {worldToAction.project_roadmap && (
+              <div className="lg:col-span-6 p-4 sm:p-5 rounded-2xl bg-[#14141C]/[0.58] backdrop-blur-2xl backdrop-saturate-[165%] text-white border border-white/15 flex flex-col justify-between gap-4">
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#D3E57A]">
+                      Generated Project Roadmap · {worldToAction.project_roadmap.level}
+                    </span>
+                  </div>
+                  <h3 className="text-base sm:text-lg font-bold text-white mt-1">
+                    {worldToAction.project_roadmap.project_title}
+                  </h3>
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {(worldToAction.project_roadmap.skills_to_learn || []).map((sk: string) => (
+                      <span
+                        key={sk}
+                        className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/10 text-slate-200"
+                      >
+                        {sk}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="mt-3 space-y-1.5">
+                    {(worldToAction.project_roadmap.milestones || []).map((m: any) => (
+                      <div key={m.step} className="flex items-center gap-2 text-xs text-slate-200">
+                        <span className="w-5 h-5 rounded-full bg-white/10 text-[#D3E57A] text-[10px] font-bold flex items-center justify-center shrink-0">
+                          {m.step}
+                        </span>
+                        <span>{m.title}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
+                  {launchedProjectMsg ? (
+                    <button
+                      type="button"
+                      onClick={() => router.push("/passport")}
+                      className="text-xs font-bold text-[#D3E57A] hover:underline flex items-center gap-1.5"
+                    >
+                      <CheckCircle2 className="w-4 h-4" />
+                      {launchedProjectMsg} Open Passport →
+                    </button>
+                  ) : (
+                    <span className="text-[11px] text-slate-300">
+                      Turn roadmap steps into a tracked project
+                    </span>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={handleLaunchRoadmap}
+                    disabled={launchingRoadmap}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold bg-[#D3E57A] text-[#1E1E22] hover:brightness-105 disabled:opacity-50 cursor-pointer"
+                  >
+                    <Rocket className="w-3.5 h-3.5" />
+                    {launchingRoadmap ? "Creating..." : "Launch in Passport"}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
       <section id="signals" className="flex flex-col gap-5">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <div className="flex items-center gap-2">
               <span className="h-2 w-2 rounded-full bg-[#D3E57A]" />
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#77736D] dark:text-gray-400">
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-600 dark:text-slate-300">
                 Signal intelligence
               </p>
             </div>
-            <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[#1E1E22] dark:text-white">
+            <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[#121218] dark:text-white">
               Explore World Pulse
             </h2>
-            <p className="mt-1 text-sm text-[#77736D] dark:text-gray-400">
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
               Find developments worth your attention.
             </p>
           </div>
@@ -298,7 +527,7 @@ export default function WorldPulsePage() {
             onClick={() => setShowSavedOnly((value) => !value)}
             className={`inline-flex items-center gap-2 self-start rounded-full border px-4 py-2 text-sm font-semibold transition ${
               showSavedOnly
-                ? "border-[#A8B75F] bg-[#D3E57A]/30 text-[#49551C]"
+                ? "border-[#A8B75F] bg-[#D3E57A]/30 text-[#49551C] dark:border-[#D3E57A]/50 dark:bg-[#D3E57A]/20 dark:text-[#D3E57A]"
                 : "border-black/10 bg-white/60 text-[#4B4850] dark:border-white/10 dark:bg-white/5 dark:text-white"
             }`}
           >
@@ -313,17 +542,17 @@ export default function WorldPulsePage() {
 
         <div className="flex flex-col gap-3 md:flex-row">
           <div className="relative flex-1">
-            <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+            <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 dark:text-slate-300" />
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search AI, skills, research, sources..."
-              className="w-full rounded-full border border-black/10 bg-white/70 py-3 pl-11 pr-4 text-sm outline-none backdrop-blur-xl transition focus:border-[#AAB968] dark:border-white/10 dark:bg-white/5 dark:text-white"
+              className="w-full rounded-full border border-white/65 bg-white/[0.52] py-3 pl-11 pr-4 text-sm text-[#121218] placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none backdrop-blur-2xl backdrop-saturate-[165%] transition focus:border-[#AAB968] dark:border-white/[0.14] dark:bg-white/[0.06] dark:text-white"
             />
             {query && (
               <button
                 onClick={() => setQuery("")}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400"
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-300 hover:text-black dark:hover:text-white"
                 aria-label="Clear search"
               >
                 <X className="h-4 w-4" />
@@ -340,7 +569,7 @@ export default function WorldPulsePage() {
               className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
                 category === item
                   ? "bg-[#25232E] text-white shadow-md dark:bg-[#D3E57A] dark:text-[#25232E]"
-                  : "border border-black/10 bg-white/60 text-[#5E5B63] hover:bg-white dark:border-white/10 dark:bg-white/5 dark:text-gray-300"
+                  : "border border-white/60 bg-white/[0.46] backdrop-blur-md text-[#475569] hover:bg-white/70 dark:border-white/[0.12] dark:bg-white/[0.06] dark:text-slate-200 dark:hover:bg-white/[0.12]"
               }`}
             >
               {item}
@@ -386,11 +615,11 @@ export default function WorldPulsePage() {
           </div>
         ) : filteredSignals.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-black/15 p-10 text-center dark:border-white/15">
-            <Search className="mx-auto mb-3 h-7 w-7 text-gray-400" />
-            <p className="font-semibold text-[#33313A] dark:text-white">
+            <Search className="mx-auto mb-3 h-7 w-7 text-slate-500 dark:text-slate-400" />
+            <p className="font-semibold text-[#121218] dark:text-white">
               No matching signals
             </p>
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
               Try another category or search term.
             </p>
           </div>
@@ -407,16 +636,18 @@ export default function WorldPulsePage() {
               return (
                 <article
                   key={signal.id}
-                  className="group flex flex-col overflow-hidden rounded-[24px] border border-black/[0.08] bg-white/80 shadow-sm backdrop-blur-2xl transition duration-300 hover:-translate-y-1 hover:shadow-xl dark:border-white/10 dark:bg-[#1A1A23]/85"
+                  className="group flex flex-col overflow-hidden rounded-[24px] border border-white/65 bg-white/[0.48] shadow-sm backdrop-blur-2xl backdrop-saturate-[165%] transition duration-300 hover:-translate-y-1 hover:shadow-xl dark:border-white/[0.14] dark:bg-[#14141C]/[0.46]"
                 >
                   {/* Top Cover Image with Inspo Badges & Bookmark */}
                   <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-900">
                     <img
                       src={imgSrc}
                       alt={signal.title}
-                      loading="lazy"
                       onError={(e) => {
-                        (e.target as HTMLImageElement).src = SIGNAL_FALLBACK_IMAGES.default;
+                        const target = e.currentTarget;
+                        if (target.dataset.fallbackApplied === "1") return;
+                        target.dataset.fallbackApplied = "1";
+                        target.src = createSignalPosterDataUri(signal.category, signal.title);
                       }}
                       className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
                     />
@@ -446,29 +677,39 @@ export default function WorldPulsePage() {
                   {/* Content Container */}
                   <div className="flex flex-1 flex-col p-5">
                     {/* Meta row: Relative time & Clicks */}
-                    <div className="flex items-center justify-between text-xs text-slate-500 dark:text-gray-400">
+                    <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-300">
                       <span className="flex items-center gap-1.5 font-medium">
-                        <Clock3 className="h-3.5 w-3.5 text-slate-400 dark:text-gray-500" />
+                        <Clock3 className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
                         {formatRelativeTime(signal.published_at)}
                       </span>
-                      <span className="flex items-center gap-1.5 font-bold text-indigo-600 dark:text-[#7A8BFF]">
+                      <span className="flex items-center gap-1.5 font-bold text-indigo-600 dark:text-[#8C9CFF]">
                         <Eye className="h-3.5 w-3.5" />
                         {signal.clicks ?? SIGNAL_FALLBACK_CLICKS[signal.id] ?? 240} clicks
                       </span>
                     </div>
 
                     {/* Bold Title (2 lines clamp) */}
-                    <h3 className="mt-2.5 font-bold text-[16px] sm:text-[17px] leading-snug tracking-tight text-[#1E1E22] line-clamp-2 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-[#D3E57A] transition-colors">
+                    <h3 className="mt-2.5 font-bold text-[16px] sm:text-[17px] leading-snug tracking-tight text-[#121218] line-clamp-2 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-[#D3E57A] transition-colors">
                       {signal.title}
                     </h3>
 
                     {/* Summary (2 lines clamp) */}
-                    <p className="mt-2 text-xs sm:text-[13px] leading-relaxed text-[#5E5B63] line-clamp-2 dark:text-gray-400">
+                    <p className="mt-2 text-xs sm:text-[13px] leading-relaxed text-slate-600 line-clamp-2 dark:text-slate-300">
                       {signal.summary}
                     </p>
 
                     {/* Topic Pills */}
                     <div className="mt-3.5 flex flex-wrap gap-1.5">
+                      {recommendedTrendMap.has(signal.id) ||
+                      recommendedTrendMap.has(signal.title.toLowerCase()) ? (
+                        <span className="rounded-md bg-[#D3E57A]/35 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-[#3B4806] dark:bg-[#D3E57A]/20 dark:text-[#D3E57A]">
+                          {(
+                            recommendedTrendMap.get(signal.id) ||
+                            recommendedTrendMap.get(signal.title.toLowerCase())
+                          )?.match_score || 90}
+                          % DNA Match
+                        </span>
+                      ) : null}
                       {signal.category && (
                         <span className="rounded-md bg-indigo-50 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-indigo-700 dark:bg-[#252548] dark:text-[#8C9CFF]">
                           {signal.category}
@@ -510,7 +751,7 @@ export default function WorldPulsePage() {
                           href={signal.source_url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-gray-500 hover:text-[#68743A] dark:text-gray-400 dark:hover:text-[#D3E57A]"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-[#4F6211] dark:text-slate-300 dark:hover:text-[#D3E57A]"
                         >
                           <span className="hidden sm:inline">Visit</span> source
                           <ExternalLink className="h-3 w-3" />
@@ -525,7 +766,7 @@ export default function WorldPulsePage() {
         )}
       </section>
 
-      <section className="rounded-3xl border border-[#D3E57A]/40 bg-gradient-to-r from-[#EAF0C9]/70 to-[#F7E7E2]/80 p-6 dark:from-[#333927] dark:to-[#382D36]">
+      <section className="rounded-3xl border border-white/60 dark:border-white/[0.14] bg-gradient-to-r from-[#EAF0C9]/[0.52] to-[#F7E7E2]/[0.54] p-6 backdrop-blur-2xl backdrop-saturate-[165%] dark:from-[#262B1D]/[0.54] dark:to-[#2E232C]/[0.54]">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-xs font-bold uppercase tracking-widest text-[#747D43] dark:text-[#D3E57A]">

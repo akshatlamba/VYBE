@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { useAuth } from "@/lib/auth/auth-context";
+import Link from "next/link";
+import { apiFetch, useAuth } from "@/lib/auth/auth-context";
+import { getBackendUrl } from "@/lib/api/backend-url";
 import {
   Hash,
   Volume2,
@@ -32,6 +34,8 @@ import {
   X,
   Code,
   Paperclip,
+  BellOff,
+  Menu,
 } from "lucide-react";
 
 // ==========================================
@@ -270,10 +274,13 @@ export default function CommunityPage() {
   const [messageInput, setMessageInput] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [showMembers, setShowMembers] = useState<boolean>(true);
+  const [mobileChannelsOpen, setMobileChannelsOpen] = useState<boolean>(false);
   const [connectedVoice, setConnectedVoice] = useState<string | null>(null);
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [isDeafened, setIsDeafened] = useState<boolean>(false);
   const [joinedSquadIds, setJoinedSquadIds] = useState<string[]>([]);
+  const [channelMuted, setChannelMuted] = useState<Record<string, boolean>>({});
+  const [showPinnedOnly, setShowPinnedOnly] = useState<boolean>(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const activeChannel = channels.find((c) => c.id === activeChannelId) || channels[0];
@@ -289,13 +296,42 @@ export default function CommunityPage() {
     { id: "mem-aashi", name: "Aashi", role: "student", roleLabel: "UI/UX LEAD", status: "Figma Prototyping & Design Systems", avatarUrl: "/avatars/avatar-6.svg", initials: "A", isOnline: true },
   ];
 
+  const isChannelMuted = Boolean(channelMuted[activeChannelId]);
+  const baseMessages = showPinnedOnly
+    ? currentMessages.filter((m) => Boolean(m.isBot || m.embed || m.codeSnippet))
+    : currentMessages;
+
   // Filter messages by search query if any
   const filteredMessages = searchQuery.trim()
-    ? currentMessages.filter((m) =>
+    ? baseMessages.filter((m) =>
         m.content.toLowerCase().includes(searchQuery.toLowerCase()) ||
         m.authorName.toLowerCase().includes(searchQuery.toLowerCase())
       )
-    : currentMessages;
+    : baseMessages;
+
+  // Load persistent Community Hub channels & messages from backend
+  useEffect(() => {
+    async function loadCommunity() {
+      const backendUrl = getBackendUrl();
+      if (!backendUrl) return;
+      try {
+        const res = await fetch(`${backendUrl}/community/channels`, { cache: "no-store" });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (json.success) {
+          if (Array.isArray(json.channels) && json.channels.length > 0) {
+            setChannels(json.channels);
+          }
+          if (json.messages_by_channel) {
+            setMessagesMap((prev) => ({ ...prev, ...json.messages_by_channel }));
+          }
+        }
+      } catch {
+        // Offline fallback keeps initial channels & messages
+      }
+    }
+    loadCommunity();
+  }, []);
 
   // Auto scroll to bottom when messages update
   useEffect(() => {
@@ -303,32 +339,69 @@ export default function CommunityPage() {
   }, [messagesMap, activeChannelId]);
 
   // Handle Send Message
-  const handleSendMessage = (e: React.FormEvent) => {
+  const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!messageInput.trim()) return;
 
+    const text = messageInput.trim();
+    const channelId = activeChannelId;
+    const tempId = `msg-${Date.now()}`;
     const newMessage: ChannelMessage = {
-      id: `msg-${Date.now()}`,
+      id: tempId,
       authorName: currentUserName,
       authorRole: "builder",
       authorRoleLabel: "YOU",
       initials: currentUserInitials,
       avatarUrl: user?.avatar_url,
       timestamp: "Today at " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-      content: messageInput.trim(),
+      content: text,
       reactions: [],
     };
 
     setMessagesMap((prev) => ({
       ...prev,
-      [activeChannelId]: [...(prev[activeChannelId] || []), newMessage],
+      [channelId]: [...(prev[channelId] || []), newMessage],
     }));
 
     setMessageInput("");
+
+    const backendUrl = getBackendUrl();
+    if (backendUrl) {
+      try {
+        const res = await apiFetch(
+          `${backendUrl}/community/channels/${encodeURIComponent(channelId)}/messages`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              author_name: currentUserName,
+              author_role: "builder",
+              author_role_label: "YOU",
+              avatar_url: user?.avatar_url,
+              initials: currentUserInitials,
+              content: text,
+            }),
+          }
+        );
+        if (res.ok) {
+          const json = await res.json();
+          if (json.success && json.data) {
+            setMessagesMap((prev) => ({
+              ...prev,
+              [channelId]: (prev[channelId] || []).map((m) =>
+                m.id === tempId ? json.data : m
+              ),
+            }));
+          }
+        }
+      } catch {
+        // Offline fallback retains local message
+      }
+    }
   };
 
   // Toggle Reaction on message
-  const handleToggleReaction = (messageId: string, emoji: string) => {
+  const handleToggleReaction = async (messageId: string, emoji: string) => {
     setMessagesMap((prev) => {
       const channelMsgs = prev[activeChannelId] || [];
       const updated = channelMsgs.map((m) => {
@@ -356,6 +429,19 @@ export default function CommunityPage() {
 
       return { ...prev, [activeChannelId]: updated };
     });
+
+    const backendUrl = getBackendUrl();
+    if (backendUrl) {
+      try {
+        await apiFetch(`${backendUrl}/community/messages/${encodeURIComponent(messageId)}/react`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ emoji }),
+        });
+      } catch {
+        // Offline optimistic state kept
+      }
+    }
   };
 
   // Add default quick reaction
@@ -369,6 +455,7 @@ export default function CommunityPage() {
       setConnectedVoice(channel.name);
     } else {
       setActiveChannelId(channel.id);
+      setMobileChannelsOpen(false);
       if (channel.unread) {
         setChannels((prev) =>
           prev.map((c) => (c.id === channel.id ? { ...c, unread: undefined } : c))
@@ -383,29 +470,42 @@ export default function CommunityPage() {
   return (
     <div className="w-full h-full min-h-0 flex-1 overflow-hidden flex flex-col">
       {/* Discord Window Shell - Viewport Fixed, Outer Never Scrolls */}
-      <div className="flex-1 flex min-h-0 h-full overflow-hidden rounded-[24px] sm:rounded-[28px] border border-white/60 dark:border-white/10 shadow-2xl bg-white/70 dark:bg-[#1E1F22]/95 backdrop-blur-2xl">
+      <div className="relative flex-1 flex min-h-0 h-full overflow-hidden rounded-[24px] sm:rounded-[28px] border border-white/[0.65] dark:border-white/[0.14] shadow-2xl bg-white/[0.44] dark:bg-[#111118]/[0.44] backdrop-blur-2xl backdrop-saturate-[165%]">
+        {mobileChannelsOpen && (
+          <div
+            onClick={() => setMobileChannelsOpen(false)}
+            className="fixed inset-0 bg-black/50 backdrop-blur-sm z-30 md:hidden"
+            aria-hidden="true"
+          />
+        )}
         {/* ========================================================= */}
         {/* PANE 1: LEFT CHANNELS SIDEBAR (Discord Style) */}
         {/* ========================================================= */}
-        <div className="w-64 sm:w-72 shrink-0 bg-[#F2F3F5]/85 dark:bg-[#2B2D31]/95 flex flex-col h-full min-h-0 overflow-hidden border-r border-black/5 dark:border-white/5 select-none">
+        <div
+          className={`${
+            mobileChannelsOpen
+              ? "fixed inset-y-0 left-0 z-40 flex w-72 bg-white/95 dark:bg-[#14141D]/95 shadow-2xl"
+              : "hidden md:flex w-64 sm:w-72 bg-white/[0.38] dark:bg-[#15151E]/[0.40]"
+          } shrink-0 flex-col h-full min-h-0 overflow-hidden border-r border-black/5 dark:border-white/10 select-none backdrop-blur-2xl`}
+        >
           {/* Server Top Header */}
-          <div className="h-14 px-4 border-b border-black/5 dark:border-white/10 flex items-center justify-between shadow-xs bg-white/40 dark:bg-[#1E1F22]/50 shrink-0">
+          <div className="h-14 px-4 border-b border-black/5 dark:border-white/10 flex items-center justify-between shadow-xs bg-white/[0.32] dark:bg-[#121218]/[0.42] shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-[#6366F1] to-[#F97316] flex items-center justify-center text-white font-black text-xs shadow-sm shrink-0">
                 V
               </div>
               <div className="flex flex-col min-w-0">
-                <span className="font-bold text-sm text-[#1E1E22] dark:text-white truncate flex items-center gap-1.5">
+                <span className="font-bold text-sm text-[#121218] dark:text-white truncate flex items-center gap-1.5">
                   VYBE Campus Hub
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#D3E57A] shrink-0" />
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#5E7B12] dark:text-[#D3E57A] shrink-0" />
                 </span>
-                <span className="text-[10px] text-green-600 dark:text-[#D3E57A] font-semibold flex items-center gap-1">
+                <span className="text-[10px] text-green-700 dark:text-[#D3E57A] font-semibold flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
                   5 Members Online
                 </span>
               </div>
             </div>
-            <ChevronDown className="w-4 h-4 text-gray-400 shrink-0" />
+            <ChevronDown className="w-4 h-4 text-slate-600 dark:text-slate-300 shrink-0" />
           </div>
 
           {/* Channels Scroll Area - Self Contained Scroll */}
@@ -414,9 +514,23 @@ export default function CommunityPage() {
               const catChannels = channels.filter((c) => c.category === category);
               return (
                 <div key={category} className="space-y-0.5">
-                  <div className="px-2 py-1 text-[11px] font-extrabold uppercase tracking-wider text-gray-500 dark:text-[#949BA4] flex items-center justify-between">
+                  <div className="px-2 py-1 text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center justify-between">
                     <span>{category}</span>
-                    <PlusCircle className="w-3 h-3 text-gray-400 hover:text-white cursor-pointer transition-colors" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target =
+                          catChannels.find((c) => c.type !== "voice") || catChannels[0];
+                        if (target && target.type !== "voice") {
+                          setActiveChannelId(target.id);
+                          setMessageInput((prev) => (prev.trim() ? prev : `[${category}] `));
+                        }
+                      }}
+                      title={`Draft a message in ${category}`}
+                      className="p-0.5 rounded hover:bg-black/5 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 hover:text-[#121218] dark:hover:text-white transition-colors cursor-pointer"
+                    >
+                      <PlusCircle className="w-3.5 h-3.5" />
+                    </button>
                   </div>
 
                   {catChannels.map((channel) => {
@@ -430,19 +544,19 @@ export default function CommunityPage() {
                           onClick={() => handleSelectChannel(channel)}
                           className={`w-full group flex items-center justify-between px-2.5 py-1.5 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
                             isSelected && !isVoice
-                              ? "bg-black/10 dark:bg-[#404249] text-[#1E1E22] dark:text-white shadow-xs"
-                              : "text-gray-600 dark:text-[#949BA4] hover:bg-black/5 dark:hover:bg-[#35373C] hover:text-[#1E1E22] dark:hover:text-[#DBDEE1]"
+                              ? "bg-black/10 dark:bg-white/15 text-[#121218] dark:text-white shadow-xs"
+                              : "text-slate-700 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/10 hover:text-[#121218] dark:hover:text-white"
                           }`}
                         >
                           <div className="flex items-center gap-2 min-w-0">
                             {isVoice ? (
                               <Volume2
                                 className={`w-4 h-4 shrink-0 ${
-                                  isConnected ? "text-green-500 animate-pulse" : "text-gray-400 group-hover:text-white"
+                                  isConnected ? "text-green-600 dark:text-green-400 animate-pulse" : "text-slate-500 dark:text-slate-400 group-hover:text-[#121218] dark:group-hover:text-white"
                                 }`}
                               />
                             ) : (
-                              <Hash className="w-4 h-4 text-gray-400 group-hover:text-white shrink-0" />
+                              <Hash className="w-4 h-4 text-slate-500 dark:text-slate-400 group-hover:text-[#121218] dark:group-hover:text-white shrink-0" />
                             )}
                             <span className="truncate">{channel.name}</span>
                           </div>
@@ -464,7 +578,7 @@ export default function CommunityPage() {
                             {channel.activeSpeakers.map((speaker, idx) => (
                               <div
                                 key={idx}
-                                className="flex items-center gap-1.5 text-[11px] text-gray-500 dark:text-[#949BA4]"
+                                className="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300"
                               >
                                 <span className="w-1.5 h-1.5 rounded-full bg-green-500 shrink-0" />
                                 <span className="truncate">{speaker}</span>
@@ -484,17 +598,17 @@ export default function CommunityPage() {
           {connectedVoice && (
             <div className="p-3 bg-green-500/10 dark:bg-[#1E1F22] border-t border-green-500/20 dark:border-white/5 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2 min-w-0">
-                <Radio className="w-4 h-4 text-green-500 animate-pulse shrink-0" />
+                <Radio className="w-4 h-4 text-green-600 dark:text-green-400 animate-pulse shrink-0" />
                 <div className="flex flex-col min-w-0">
-                  <span className="text-xs font-bold text-green-600 dark:text-green-400 truncate">
+                  <span className="text-xs font-bold text-green-700 dark:text-green-400 truncate">
                     Voice Connected
                   </span>
-                  <span className="text-[10px] text-gray-500 truncate">{connectedVoice} / 16ms</span>
+                  <span className="text-[10px] text-slate-600 dark:text-slate-300 truncate">{connectedVoice} / 16ms</span>
                 </div>
               </div>
               <button
                 onClick={() => setConnectedVoice(null)}
-                className="p-1.5 rounded-md hover:bg-black/10 dark:hover:bg-white/10 text-red-500 transition-colors"
+                className="p-1.5 rounded-md hover:bg-black/10 dark:hover:bg-white/10 text-red-600 dark:text-red-400 transition-colors"
                 title="Disconnect Voice"
               >
                 <PhoneOff className="w-4 h-4" />
@@ -503,7 +617,7 @@ export default function CommunityPage() {
           )}
 
           {/* Bottom Current User Bar (Discord Classic) */}
-          <div className="h-14 px-3 bg-[#E3E5E8]/80 dark:bg-[#232428] border-t border-black/5 dark:border-white/10 flex items-center justify-between shrink-0">
+          <div className="h-14 px-3 bg-white/[0.42] dark:bg-[#14141B]/[0.46] border-t border-black/5 dark:border-white/10 flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <div className="relative w-8 h-8 rounded-full bg-[#D3E57A] text-[#1E1E22] font-black text-xs flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
                 {user?.avatar_url ? (
@@ -515,10 +629,10 @@ export default function CommunityPage() {
               </div>
 
               <div className="flex flex-col min-w-0">
-                <span className="font-bold text-xs text-[#1E1E22] dark:text-white truncate">
+                <span className="font-bold text-xs text-[#121218] dark:text-white truncate">
                   {currentUserName}
                 </span>
-                <span className="text-[10px] text-gray-500 dark:text-[#949BA4] truncate">
+                <span className="text-[10px] text-slate-600 dark:text-slate-300 truncate">
                   #2026 · Online
                 </span>
               </div>
@@ -551,18 +665,27 @@ export default function CommunityPage() {
         {/* ========================================================= */}
         {/* PANE 2: MAIN CHAT & FEED AREA */}
         {/* ========================================================= */}
-        <div className="flex-1 flex flex-col min-w-0 h-full min-h-0 bg-white/50 dark:bg-[#313338]/95 relative overflow-hidden">
+        <div className="flex-1 flex flex-col min-w-0 h-full min-h-0 bg-white/[0.28] dark:bg-[#0E0E14]/[0.32] backdrop-blur-xl relative overflow-hidden">
           {/* Top Channel Header Bar */}
-          <div className="h-14 px-4 border-b border-black/5 dark:border-white/10 flex items-center justify-between shadow-xs bg-white/70 dark:bg-[#313338] z-10 shrink-0">
-            <div className="flex items-center gap-2.5 min-w-0 flex-1">
-              <Hash className="w-5 h-5 text-gray-400 shrink-0" />
-              <h2 className="text-base font-bold text-[#1E1E22] dark:text-white shrink-0">
+          <div className="h-14 px-3 sm:px-4 border-b border-black/5 dark:border-white/10 flex items-center justify-between shadow-xs bg-white/[0.44] dark:bg-[#14141C]/[0.46] backdrop-blur-xl z-10 shrink-0 gap-2">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              <button
+                type="button"
+                onClick={() => setMobileChannelsOpen((prev) => !prev)}
+                className="md:hidden p-1.5 rounded-lg bg-black/5 dark:bg-white/10 text-slate-700 dark:text-slate-200 hover:bg-black/10 dark:hover:bg-white/15 transition-colors shrink-0"
+                title="Browse Channels"
+                aria-label="Toggle channels menu"
+              >
+                <Menu className="w-4 h-4" />
+              </button>
+              <Hash className="w-5 h-5 text-slate-600 dark:text-slate-300 shrink-0" />
+              <h2 className="text-sm sm:text-base font-bold text-[#121218] dark:text-white truncate">
                 {activeChannel.name}
               </h2>
               {activeChannel.topic && (
                 <>
-                  <span className="text-gray-300 dark:text-gray-600 hidden lg:inline shrink-0">|</span>
-                  <span className="text-xs text-gray-500 dark:text-[#949BA4] truncate hidden lg:inline max-w-md">
+                  <span className="text-slate-400 dark:text-slate-500 hidden lg:inline shrink-0">|</span>
+                  <span className="text-xs text-slate-600 dark:text-slate-300 truncate hidden lg:inline max-w-md">
                     {activeChannel.topic}
                   </span>
                 </>
@@ -573,26 +696,45 @@ export default function CommunityPage() {
             <div className="flex items-center gap-2 shrink-0">
               {/* Channel Search Input */}
               <div className="relative hidden sm:block">
-                <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-300" />
                 <input
                   type="text"
                   placeholder="Search channel"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-8 pr-3 py-1 rounded-md text-xs bg-black/5 dark:bg-[#1E1F22] text-[#1E1E22] dark:text-white border-none outline-none focus:ring-1 focus:ring-[#D3E57A] w-36 lg:w-48 transition-all"
+                  className="pl-8 pr-3 py-1 rounded-md text-xs bg-black/5 dark:bg-white/10 text-[#121218] dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-300 border-none outline-none focus:ring-1 focus:ring-[#D3E57A] w-36 lg:w-48 transition-all"
                 />
               </div>
 
               <button
-                className="p-1.5 rounded-md hover:bg-black/5 dark:hover:bg-white/10 text-gray-400 hover:text-white transition-colors"
-                title="Notification Settings"
+                type="button"
+                onClick={() =>
+                  setChannelMuted((prev) => ({
+                    ...prev,
+                    [activeChannelId]: !prev[activeChannelId],
+                  }))
+                }
+                className={`p-1.5 rounded-md hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer ${
+                  isChannelMuted
+                    ? "text-amber-600 dark:text-amber-400 bg-amber-500/10"
+                    : "text-slate-600 dark:text-slate-300 hover:text-[#121218] dark:hover:text-white"
+                }`}
+                title={isChannelMuted ? "Unmute Channel Notifications" : "Mute Channel Notifications"}
+                aria-pressed={isChannelMuted}
               >
-                <Bell className="w-4 h-4" />
+                {isChannelMuted ? <BellOff className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
               </button>
 
               <button
-                className="p-1.5 rounded-md hover:bg-black/5 dark:hover:bg-white/10 text-gray-400 hover:text-white transition-colors"
-                title="Pinned Messages"
+                type="button"
+                onClick={() => setShowPinnedOnly((prev) => !prev)}
+                className={`p-1.5 rounded-md hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer ${
+                  showPinnedOnly
+                    ? "text-[#121218] dark:text-[#D3E57A] bg-black/5 dark:bg-white/10"
+                    : "text-slate-600 dark:text-slate-300 hover:text-[#121218] dark:hover:text-white"
+                }`}
+                title={showPinnedOnly ? "Showing Pinned / Key Posts (click for all)" : "Filter Pinned / Key Posts"}
+                aria-pressed={showPinnedOnly}
               >
                 <Pin className="w-4 h-4" />
               </button>
@@ -600,7 +742,7 @@ export default function CommunityPage() {
               <button
                 onClick={() => setShowMembers(!showMembers)}
                 className={`p-1.5 rounded-md hover:bg-black/5 dark:hover:bg-white/10 transition-colors ${
-                  showMembers ? "text-[#1E1E22] dark:text-white bg-black/5 dark:bg-white/10" : "text-gray-400"
+                  showMembers ? "text-[#121218] dark:text-white bg-black/5 dark:bg-white/10" : "text-slate-600 dark:text-slate-300"
                 }`}
                 title="Toggle Member List"
               >
@@ -613,21 +755,38 @@ export default function CommunityPage() {
           <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 space-y-6 overscroll-contain">
             {/* Welcome banner at start of channel */}
             <div className="pt-4 pb-2 border-b border-black/5 dark:border-white/10">
-              <div className="w-14 h-14 rounded-full bg-black/5 dark:bg-[#404249] flex items-center justify-center text-gray-400 dark:text-white mb-2">
+              <div className="w-14 h-14 rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center text-slate-600 dark:text-white mb-2">
                 <Hash className="w-8 h-8" />
               </div>
-              <h3 className="text-xl font-bold text-[#1E1E22] dark:text-white">
+              <h3 className="text-xl font-bold text-[#121218] dark:text-white">
                 Welcome to #{activeChannel.name}!
               </h3>
-              <p className="text-xs text-gray-500 dark:text-[#949BA4] mt-1">
+              <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
                 This is the start of the #{activeChannel.name} channel for VYBE Campus members.
               </p>
             </div>
 
+            {showPinnedOnly && (
+              <div className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-[#D3E57A]/15 border border-[#D3E57A]/35 text-xs font-semibold text-[#121218] dark:text-[#D3E57A]">
+                <span>Showing pinned broadcasts, embeds, and code snippets in #{activeChannel.name}.</span>
+                <button
+                  type="button"
+                  onClick={() => setShowPinnedOnly(false)}
+                  className="underline font-bold hover:opacity-80 cursor-pointer"
+                >
+                  Show all
+                </button>
+              </div>
+            )}
+
             {/* Messages */}
-            {filteredMessages.map((msg) => {
+            {filteredMessages.length === 0 ? (
+              <div className="py-10 text-center text-sm text-slate-600 dark:text-slate-300">
+                No messages match the current filter in #{activeChannel.name}.
+              </div>
+            ) : filteredMessages.map((msg) => {
               return (
-                <div key={msg.id} className="group flex gap-3.5 hover:bg-black/[0.02] dark:hover:bg-[#2E3035]/60 -mx-4 px-4 py-2 rounded-lg transition-colors">
+                <div key={msg.id} className="group flex gap-3.5 hover:bg-black/[0.02] dark:hover:bg-white/[0.04] -mx-4 px-4 py-2 rounded-lg transition-colors">
                   {/* Author Avatar */}
                   <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-[#FAD8C6] via-[#F6C9DD] to-[#D9C9F5] flex items-center justify-center text-[#1E1E22] font-black text-xs shrink-0 overflow-hidden shadow-xs mt-0.5">
                     {msg.avatarUrl ? (
@@ -665,22 +824,22 @@ export default function CommunityPage() {
                         </span>
                       )}
 
-                      <span className="text-[11px] text-gray-400 dark:text-[#949BA4]">
+                      <span className="text-[11px] text-slate-500 dark:text-slate-300">
                         {msg.timestamp}
                       </span>
                     </div>
 
                     {/* Content Text */}
-                    <p className="text-sm text-[#313338] dark:text-[#DBDEE1] leading-relaxed whitespace-pre-line">
+                    <p className="text-sm text-[#1E1E24] dark:text-slate-100 leading-relaxed whitespace-pre-line">
                       {msg.content}
                     </p>
 
                     {/* Code snippet embed if present */}
                     {msg.codeSnippet && (
-                      <div className="mt-2 rounded-xl p-3 bg-[#1E1F22] text-[#DBDEE1] font-mono text-xs overflow-x-auto border border-white/10">
-                        <div className="flex items-center justify-between text-[10px] text-gray-400 pb-1.5 mb-1.5 border-b border-white/10">
+                      <div className="mt-2 rounded-xl p-3 bg-[#14141C] text-slate-100 font-mono text-xs overflow-x-auto border border-white/10">
+                        <div className="flex items-center justify-between text-[10px] text-slate-300 pb-1.5 mb-1.5 border-b border-white/10">
                           <span>{msg.codeSnippet.language.toUpperCase()}</span>
-                          <Code className="w-3.5 h-3.5 text-gray-400" />
+                          <Code className="w-3.5 h-3.5 text-slate-300" />
                         </div>
                         <pre>{msg.codeSnippet.code}</pre>
                       </div>
@@ -688,9 +847,9 @@ export default function CommunityPage() {
 
                     {/* Rich Opportunity / Signal Embed Card */}
                     {msg.embed && (
-                      <div className="mt-2.5 max-w-lg rounded-2xl p-4 bg-white/90 dark:bg-[#2B2D31] border-l-4 border-l-[#D3E57A] border border-black/5 dark:border-white/10 shadow-sm flex flex-col gap-2">
+                      <div className="mt-2.5 max-w-lg rounded-2xl p-4 bg-white/[0.52] dark:bg-[#161622]/[0.48] backdrop-blur-xl border-l-4 border-l-[#D3E57A] border border-white/60 dark:border-white/[0.12] shadow-sm flex flex-col gap-2">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">
+                          <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
                             {msg.embed.subtitle}
                           </span>
                           <span className="px-2 py-0.5 rounded-full bg-[#D3E57A]/20 text-[#425008] dark:text-[#D3E57A] text-[10px] font-bold">
@@ -698,11 +857,11 @@ export default function CommunityPage() {
                           </span>
                         </div>
 
-                        <h4 className="font-bold text-sm text-[#1E1E22] dark:text-white">
+                        <h4 className="font-bold text-sm text-[#121218] dark:text-white">
                           {msg.embed.title}
                         </h4>
 
-                        <p className="text-xs text-gray-600 dark:text-gray-300">
+                        <p className="text-xs text-slate-600 dark:text-slate-200">
                           {msg.embed.details}
                         </p>
 
@@ -723,13 +882,13 @@ export default function CommunityPage() {
                           </button>
 
                           {msg.embed.actionHref && (
-                            <a
+                            <Link
                               href={msg.embed.actionHref}
                               className="px-3 py-1.5 rounded-full bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/15 text-xs font-semibold text-[#1E1E22] dark:text-white flex items-center gap-1 transition-colors"
                             >
                               <span>{msg.embed.actionLabel}</span>
                               <ExternalLink className="w-3 h-3" />
-                            </a>
+                            </Link>
                           )}
                         </div>
                       </div>
@@ -774,15 +933,19 @@ export default function CommunityPage() {
           </div>
 
           {/* Discord Message Input Area */}
-          <div className="p-4 bg-white/70 dark:bg-[#313338] border-t border-black/5 dark:border-white/10 shrink-0">
+          <div className="p-4 bg-white/[0.44] dark:bg-[#14141C]/[0.46] backdrop-blur-xl border-t border-black/5 dark:border-white/10 shrink-0">
             <form
               onSubmit={handleSendMessage}
-              className="flex items-center gap-2 bg-[#EBEDEF] dark:bg-[#383A40] rounded-xl px-4 py-2.5 focus-within:ring-2 focus-within:ring-[#D3E57A]/50 transition-all shadow-inner"
+              className="flex items-center gap-2 bg-white/[0.52] dark:bg-white/[0.07] border border-black/10 dark:border-white/[0.12] rounded-xl px-4 py-2.5 focus-within:ring-2 focus-within:ring-[#D3E57A]/50 transition-all shadow-inner"
             >
               <button
                 type="button"
-                className="p-1 text-gray-400 hover:text-white transition-colors"
-                title="Attach Code / File"
+                onClick={(e) => {
+                  setMessageInput((prev) => (prev.trim() ? `${prev.trim()} \`code\`` : "@PULSE "));
+                  (e.currentTarget.nextElementSibling as HTMLInputElement | null)?.focus();
+                }}
+                className="p-1 text-slate-600 dark:text-slate-300 hover:text-[#121218] dark:hover:text-white transition-colors cursor-pointer"
+                title="Insert Code / @PULSE Prompt"
               >
                 <PlusCircle className="w-5 h-5" />
               </button>
@@ -792,12 +955,12 @@ export default function CommunityPage() {
                 placeholder={`Message #${activeChannel.name}... (Type @PULSE for AI assist)`}
                 value={messageInput}
                 onChange={(e) => setMessageInput(e.target.value)}
-                className="flex-1 bg-transparent text-sm text-[#1E1E22] dark:text-white placeholder-gray-500 dark:placeholder-[#949BA4] outline-none"
+                className="flex-1 bg-transparent text-sm text-[#121218] dark:text-white placeholder:text-slate-600 dark:placeholder:text-slate-300 outline-none"
               />
 
               <button
                 type="button"
-                className="p-1 text-gray-400 hover:text-yellow-400 transition-colors"
+                className="p-1 text-slate-600 dark:text-slate-300 hover:text-amber-500 dark:hover:text-yellow-400 transition-colors"
                 title="Add Reaction"
                 onClick={() => setMessageInput((prev) => prev + " 🚀")}
               >
@@ -810,15 +973,15 @@ export default function CommunityPage() {
                 className={`p-1.5 rounded-lg transition-all ${
                   messageInput.trim()
                     ? "bg-[#D3E57A] text-[#1E1E22] hover:bg-[#c5da62] shadow-xs cursor-pointer"
-                    : "text-gray-400 opacity-50 cursor-not-allowed"
+                    : "text-slate-400 dark:text-slate-500 opacity-60 cursor-not-allowed"
                 }`}
               >
                 <Send className="w-4 h-4" />
               </button>
             </form>
-            <div className="flex items-center justify-between text-[11px] text-gray-400 dark:text-[#949BA4] mt-1.5 px-1">
-              <span>Tip: Mention <strong>@PULSE</strong> to summarize opportunities or generate squad requirements.</span>
-              <span className="font-mono">Enter to send</span>
+            <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-300 mt-1.5 px-1 gap-2">
+              <span className="truncate">Tip: Mention <strong>@PULSE</strong> to summarize opportunities or squad plans.</span>
+              <span className="font-mono hidden sm:inline shrink-0">Enter to send</span>
             </div>
           </div>
         </div>
@@ -827,38 +990,38 @@ export default function CommunityPage() {
         {/* PANE 3: RIGHT MEMBERS LIST (Discord Categorized) */}
         {/* ========================================================= */}
         {showMembers && (
-          <div className="w-56 lg:w-60 shrink-0 bg-[#F2F3F5]/85 dark:bg-[#2B2D31]/95 border-l border-black/5 dark:border-white/5 flex flex-col h-full min-h-0 select-none overflow-y-auto p-3 space-y-4 hidden md:flex overscroll-contain">
+          <div className="w-56 lg:w-60 shrink-0 bg-white/[0.38] dark:bg-[#15151E]/40 border-l border-black/5 dark:border-white/10 flex flex-col h-full min-h-0 select-none overflow-y-auto p-3 space-y-4 hidden md:flex overscroll-contain">
             {/* Group 1: PULSE Bot */}
             <div className="space-y-1">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-gray-500 dark:text-[#949BA4] px-2">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300 px-2">
                 PULSE AI BOTS — 1
               </span>
-              <div className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-[#35373C] transition-colors cursor-pointer">
+              <div className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer">
                 <div className="relative w-8 h-8 rounded-full bg-gradient-to-tr from-[#6366F1] to-[#D3E57A] flex items-center justify-center text-white font-bold text-xs shrink-0">
                   <Sparkles className="w-4 h-4 text-white" />
                   <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-green-500 border-2 border-white dark:border-[#2B2D31]" />
                 </div>
                 <div className="flex flex-col min-w-0">
-                  <span className="text-xs font-bold text-[#1E1E22] dark:text-white truncate flex items-center gap-1">
+                  <span className="text-xs font-bold text-[#121218] dark:text-white truncate flex items-center gap-1">
                     PULSE Bot
                     <span className="px-1 py-0.2 rounded text-[8px] bg-[#5865F2] text-white font-black">
                       BOT
                     </span>
                   </span>
-                  <span className="text-[10px] text-gray-400 truncate">Signal Engine Active</span>
+                  <span className="text-[10px] text-slate-600 dark:text-slate-300 truncate">Signal Engine Active</span>
                 </div>
               </div>
             </div>
 
             {/* Group 2: Campus Squad (Akshat, Piyush, Ashutosh, Anugrah, Aashi) */}
             <div className="space-y-1">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-gray-500 dark:text-[#949BA4] px-2">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300 px-2">
                 CAMPUS SQUAD — 5
               </span>
               {membersList.filter((m) => m.role === "student").map((member) => (
                 <div
                   key={member.id}
-                  className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-[#35373C] transition-colors cursor-pointer"
+                  className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
                 >
                   <div className="relative w-8 h-8 rounded-full bg-gradient-to-tr from-[#FAD8C6] via-[#F6C9DD] to-[#D9C9F5] flex items-center justify-center text-[#1E1E22] font-black text-xs shrink-0 overflow-hidden">
                     {member.avatarUrl ? (
@@ -874,7 +1037,7 @@ export default function CommunityPage() {
                   </div>
                   <div className="flex flex-col min-w-0">
                     <span className={`text-xs font-semibold truncate flex items-center gap-1 ${
-                      member.isCurrentUser ? "text-[#1E1E22] dark:text-[#D3E57A] font-bold" : "text-[#1E1E22] dark:text-white"
+                      member.isCurrentUser ? "text-[#121218] dark:text-[#D3E57A] font-bold" : "text-[#121218] dark:text-white"
                     }`}>
                       {member.name}
                       {member.isCurrentUser && (
@@ -883,7 +1046,7 @@ export default function CommunityPage() {
                         </span>
                       )}
                     </span>
-                    <span className="text-[10px] text-gray-400 truncate">{member.status}</span>
+                    <span className="text-[10px] text-slate-600 dark:text-slate-300 truncate">{member.status}</span>
                   </div>
                 </div>
               ))}

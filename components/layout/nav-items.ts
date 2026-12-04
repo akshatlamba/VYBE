@@ -3,8 +3,6 @@ import {
   Sparkles,
   KanbanSquare,
   Award,
-  BarChart3,
-  ShieldCheck,
   Home,
   Globe2,
   CalendarDays,
@@ -31,15 +29,4 @@ export const STUDENT_NAV: NavItem[] = [
   { id: "community", label: "Community", href: "/community", icon: Users },
   { id: "tracker", label: "Tracker", href: "/tracker", icon: KanbanSquare },
   { id: "passport", label: "Passport", href: "/passport", icon: Award },
-];
-
-export const INSTITUTION_NAV: NavItem[] = [
-  { id: "analytics", label: "Analytics", href: "/institution", icon: BarChart3 },
-  { id: "student-view", label: "Student View", href: "/", icon: Home },
-];
-
-export const ADMIN_NAV: NavItem[] = [
-  { id: "catalogue", label: "Catalogue & Queue", href: "/admin", icon: ShieldCheck },
-  { id: "analytics", label: "Institution View", href: "/institution", icon: BarChart3 },
-  { id: "student-view", label: "Student View", href: "/", icon: Home },
 ];

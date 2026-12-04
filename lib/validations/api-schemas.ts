@@ -38,9 +38,11 @@ export const ProfileUpdateSchema = z.object({
 });
 
 export const PulseMessageSchema = z.object({
-  message: z.string().min(1, "Message cannot be empty"),
+  message: z.string().min(1, "Message cannot be empty").max(2000),
   signal_id: z.string().optional(),
   persona_id: z.string().default("beginner"),
+  language: z.string().max(24).default("en"),
+  reasoning_mode: z.boolean().optional(),
 });
 
 export const ApplicationCreateSchema = z.object({

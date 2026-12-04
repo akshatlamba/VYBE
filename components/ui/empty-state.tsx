@@ -30,10 +30,10 @@ export function EmptyState({
       <div className="w-14 h-14 rounded-full bg-[#D3E57A]/30 text-[#1E1E22] dark:text-[#D3E57A] flex items-center justify-center mb-4">
         <Icon className="w-6 h-6 stroke-[1.75]" />
       </div>
-      <h3 className="text-h3 font-semibold text-[#1E1E22] dark:text-white mb-2">
+      <h3 className="text-h3 font-semibold text-[#121218] dark:text-white mb-2">
         {title}
       </h3>
-      <p className="text-body text-[#6B7280] dark:text-gray-400 max-w-sm mb-6">
+      <p className="text-body text-slate-600 dark:text-slate-300 max-w-sm mb-6">
         {description}
       </p>
       {actionLabel && onAction && (

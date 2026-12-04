@@ -769,7 +769,7 @@ export function InteractiveGlobe({
         <div
           onClick={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
-          className="absolute top-[28%] left-8 md:left-14 z-20 max-w-[280px] sm:max-w-[320px] rounded-2xl border border-black/10 bg-white/95 text-[#1E1E22] p-4 shadow-2xl backdrop-blur-xl animate-in fade-in slide-in-from-left-4 duration-300 dark:border-indigo-500/30 dark:bg-[#16162C]/95 dark:text-white"
+          className="absolute top-[28%] left-8 md:left-14 z-20 max-w-[280px] sm:max-w-[320px] rounded-2xl border border-white/65 bg-white/[0.82] text-[#1E1E22] p-4 shadow-2xl backdrop-blur-2xl backdrop-saturate-[165%] animate-in fade-in slide-in-from-left-4 duration-300 dark:border-indigo-400/25 dark:bg-[#141422]/[0.78] dark:text-white"
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
