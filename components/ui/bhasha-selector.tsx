@@ -104,12 +104,12 @@ export function BhashaSelector({
           >
             <Globe className="w-3.5 h-3.5 text-[#2F6BFF]" />
             <span>{currentLang.nativeName}</span>
-            <span className="text-[11px] text-gray-400 font-normal">({currentLang.name})</span>
+            <span className="text-[11px] text-slate-600 dark:text-slate-300 font-normal">({currentLang.name})</span>
           </button>
 
           {isOpen && (
-            <div className="absolute left-0 mt-2 w-72 max-h-80 overflow-y-auto rounded-2xl glass-surface bg-white/95 dark:bg-[#1E1E24]/95 p-2 shadow-2xl border border-white/60 dark:border-white/10 z-50 animate-in fade-in zoom-in-95 duration-150">
-              <div className="px-3 py-1.5 text-[10px] font-bold text-gray-400 uppercase tracking-wider border-b border-black/5 dark:border-white/5">
+            <div className="absolute left-0 mt-2 w-72 max-h-80 overflow-y-auto rounded-2xl glass-surface bg-white/[0.84] dark:bg-[#14141C]/[0.82] backdrop-blur-2xl p-2 shadow-2xl border border-white/65 dark:border-white/[0.14] z-50 animate-in fade-in zoom-in-95 duration-150">
+              <div className="px-3 py-1.5 text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider border-b border-black/5 dark:border-white/5">
                 VYBE Bhasha · 22 Scheduled Languages
               </div>
               <div className="flex flex-col gap-0.5 mt-1">
@@ -127,12 +127,12 @@ export function BhashaSelector({
                       className={`flex items-center justify-between px-3 py-2 rounded-xl text-left transition-all ${
                         isSelected
                           ? "bg-[#1E1E22] text-white dark:bg-white dark:text-[#1E1E22] font-semibold"
-                          : "hover:bg-black/5 dark:hover:bg-white/5 text-[#1E1E22] dark:text-gray-200"
+                          : "hover:bg-black/5 dark:hover:bg-white/5 text-[#121218] dark:text-gray-100"
                       }`}
                     >
                       <div className="flex flex-col">
                         <span className="text-small font-medium">{lang.nativeName}</span>
-                        <span className="text-[10px] text-gray-400">{lang.name}</span>
+                        <span className="text-[10px] opacity-75">{lang.name}</span>
                       </div>
                       <div className="flex items-center gap-1.5">
                         {lang.sttSupport === "supported" && (

@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Eye, EyeOff } from "lucide-react";
 import { VybeSymbol } from "@/components/ui/vybe-logo";
+import { getBackendUrl } from "@/lib/api/backend-url";
+import { supabase, isSupabaseConfigured } from "@/lib/supabase/client";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -33,27 +35,53 @@ export default function RegisterPage() {
     setLoading(true);
     try {
       let studentId = 1;
-      try {
-        const res = await fetch("http://127.0.0.1:8000/students/", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: name.trim(),
+      let externalToken: string | undefined;
+
+      if (isSupabaseConfigured) {
+        try {
+          const { data } = await supabase.auth.signUp({
             email: email.trim().toLowerCase(),
-            interest: department,
-            skill_level: "Beginner",
-            goal: "Build verified skills and explore opportunities",
-          }),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.student_id) studentId = data.student_id;
-        }
-      } catch {
-        // Fallback if backend offline
+            password,
+            options: { data: { name: name.trim(), department } },
+          });
+          if (data?.session?.access_token) {
+            externalToken = data.session.access_token;
+          }
+        } catch { }
       }
 
-      await login(email, name, studentId);
+      const backendUrl = getBackendUrl();
+      if (backendUrl) {
+        try {
+          const res = await fetch(`${backendUrl}/students/`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              ...(externalToken ? { Authorization: `Bearer ${externalToken}` } : {}),
+            },
+            body: JSON.stringify({
+              name: name.trim(),
+              email: email.trim().toLowerCase(),
+              interest: department,
+              skill_level: "Beginner",
+              goal: "Build verified skills and explore opportunities",
+            }),
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.student_id) studentId = data.student_id;
+            if (data.access_token && !externalToken) externalToken = data.access_token;
+          } else {
+            const errJson = await res.json().catch(() => null);
+            setError(errJson?.detail || "Registration could not be completed.");
+            return;
+          }
+        } catch {
+          // Fallback if backend offline
+        }
+      }
+
+      await login(email, name, studentId, "student", externalToken);
       router.push("/onboarding");
     } catch {
       setError("Registration failed. Please try again.");
@@ -63,7 +91,7 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="w-full max-w-md p-8 rounded-[32px] liquid-glass shadow-2xl border border-white/60 dark:border-white/10 bg-white/80 dark:bg-[#1E1E24]/85 backdrop-blur-2xl">
+    <div className="w-full max-w-md p-8 rounded-[32px] liquid-glass shadow-2xl">
       <div className="flex flex-col items-center text-center mb-6">
         <div className="mb-3 p-2 rounded-2xl bg-[#0D0D12]/60 dark:bg-black/30 border border-white/10 shadow-lg">
           <VybeSymbol size={48} />
@@ -71,7 +99,7 @@ export default function RegisterPage() {
         <h1 className="text-2xl font-bold tracking-tight text-[#1E1E22] dark:text-white">
           Create VYBE Account
         </h1>
-        <p className="text-xs text-[#6B7280] dark:text-gray-400 mt-1">
+        <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
           Discover opportunities and build your verified student profile.
         </p>
       </div>
@@ -129,7 +157,7 @@ export default function RegisterPage() {
           <button
             type="button"
             onClick={() => setShowPassword(!showPassword)}
-            className="absolute right-3 top-9 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+            className="absolute right-3 top-9 text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white"
             aria-label={showPassword ? "Hide password" : "Show password"}
           >
             {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -150,9 +178,9 @@ export default function RegisterPage() {
         </div>
       </form>
 
-      <div className="mt-6 text-center text-xs text-gray-500">
+      <div className="mt-6 text-center text-xs text-slate-600 dark:text-slate-300">
         Already have an account?{" "}
-        <Link href="/login" className="font-semibold text-[#1E1E22] dark:text-[#D3E57A] underline">
+        <Link href="/login" className="font-semibold text-[#121218] dark:text-[#D3E57A] underline">
           Sign In
         </Link>
       </div>

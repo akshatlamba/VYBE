@@ -36,13 +36,10 @@ def schedule_watchlist_reminder(
     if event is None or event.start_at is None:
         raise ValueError("The saved event does not have a valid start time.")
 
-    # Use timezone-aware datetimes.
+    # SQLite returns naive datetimes; normalize naive timestamps to UTC cleanly
     event_start = event.start_at
-
     if event_start.tzinfo is None:
-        raise ValueError(
-            "Event start time must include a timezone."
-        )
+        event_start = event_start.replace(tzinfo=timezone.utc)
 
     now = datetime.now(timezone.utc)
 

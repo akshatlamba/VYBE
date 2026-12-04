@@ -63,7 +63,7 @@ export function AmbientLightBeams() {
 
       {/* ============================================================ */}
       {/* 3. HUGE GHOST BRAND WORDMARK ("VYBE")                        */}
-      {/* Sits at 4-6% opacity behind headline, wider than viewport    */}
+      {/* Highlighted with subtle violet-tinted gradient + edge outline */}
       {/* ============================================================ */}
       <div
         className={`absolute inset-x-0 top-[26%] sm:top-[28%] flex items-center justify-center pointer-events-none select-none transition-opacity duration-[1200ms] ease-out ${
@@ -72,11 +72,11 @@ export function AmbientLightBeams() {
         aria-hidden="true"
       >
         <span
-          className="font-black text-[23vw] tracking-[0.16em] uppercase whitespace-nowrap text-white"
+          className="font-black text-[23vw] tracking-[0.16em] uppercase whitespace-nowrap bg-gradient-to-b from-white/[0.14] via-[#D9C9F5]/[0.11] to-white/[0.04] bg-clip-text text-transparent drop-shadow-[0_0_45px_rgba(124,58,237,0.18)]"
           style={{
-            opacity: 0.048, // Precise 4.8% opacity matching reference images
             letterSpacing: "0.18em",
             userSelect: "none",
+            WebkitTextStroke: "1px rgba(217, 201, 245, 0.15)",
             transform: "translateY(-5%) scaleY(0.96)",
           }}
         >

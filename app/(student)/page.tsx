@@ -22,35 +22,81 @@ import {
 } from "lucide-react";
 import { INITIAL_SIGNALS, INITIAL_OPPORTUNITIES, PERSONAS } from "@/lib/data/mock-db";
 import { api } from "@/lib/api/client";
+import { apiFetch, useAuth } from "@/lib/auth/auth-context";
 import { IntelligenceGraphViewer } from "@/components/intelligence/intelligence-graph";
 
 export default function StudentHomePage() {
+  const { user } = useAuth();
   const [activeTaskTab, setActiveTaskTab] = useState("all");
   const [savedSignals, setSavedSignals] = useState<string[]>([]);
   const [signals, setSignals] = useState<any[]>(INITIAL_SIGNALS.slice(0, 3));
+  const [opportunities, setOpportunities] = useState<any[]>(INITIAL_OPPORTUNITIES);
+  const [apps, setApps] = useState<any[]>([]);
+  const [worldToAction, setWorldToAction] = useState<any>(null);
 
   useEffect(() => {
-    async function loadSignals() {
-      const res = await api.worldPulse.getSignals();
-      if (res.success && res.data && res.data.length > 0) {
-        setSignals(res.data.slice(0, 3));
+    try {
+      const existing = localStorage.getItem("vybe-world-pulse-saved");
+      if (existing) setSavedSignals(JSON.parse(existing));
+    } catch { }
+
+    async function loadHomeData() {
+      const [sigRes, wtaRes, oppRes, appRes] = await Promise.all([
+        api.worldPulse.getSignals(),
+        api.worldPulse.getWorldToAction(user?.id || 1).catch(() => null),
+        fetch("/api/opportunities", { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+        apiFetch("/api/applications", { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+      ]);
+      if (sigRes.success && sigRes.data && sigRes.data.length > 0) {
+        setSignals(sigRes.data.slice(0, 3));
+      }
+      if (wtaRes?.success && wtaRes.data) {
+        setWorldToAction(wtaRes.data);
+      }
+      if (oppRes?.success && Array.isArray(oppRes.data) && oppRes.data.length > 0) {
+        setOpportunities(oppRes.data);
+      }
+      if (appRes?.success && Array.isArray(appRes.data)) {
+        setApps(appRes.data);
       }
     }
-    loadSignals();
-  }, []);
+    loadHomeData();
+  }, [user?.id]);
 
-  // Dynamic progress calculation computed directly from data
-  const totalTasks = 12;
-  const completedTasks = 8;
-  const pendingTasks = totalTasks - completedTasks;
-  const progress = Math.round((completedTasks / totalTasks) * 100); // 8/12 = 67%
+  // Dynamic progress calculation computed from live Action Tracker tasks with fallback
+  const allTasks = apps.flatMap((a) => a.tasks || []);
+  const totalTasks = allTasks.length > 0 ? allTasks.length : 12;
+  const completedTasks =
+    allTasks.length > 0 ? allTasks.filter((t) => t.completed).length : 8;
+  const pendingTasks = Math.max(0, totalTasks - completedTasks);
+  const progress = Math.round((completedTasks / Math.max(1, totalTasks)) * 100);
+  const liveUpNext =
+    allTasks.filter((t) => !t.completed).length > 0
+      ? allTasks
+        .filter((t) => !t.completed)
+        .slice(0, 2)
+        .map((t) => ({ id: t.id, title: t.title, due: t.due_date || "Upcoming" }))
+      : [
+        { id: "task-1", title: "Complete SIH architecture diagram", due: "Today, 6:00 PM" },
+        { id: "task-2", title: "Review Supabase RLS policies", due: "Tomorrow" },
+      ];
 
-  const closingSoonOpps = INITIAL_OPPORTUNITIES.filter((o) => o.status === "active").slice(0, 3);
+  const closingSoonOpps = opportunities.filter((o) => o.status === "active").slice(0, 3);
 
   const toggleSaveSignal = (id: string) => {
-    setSavedSignals((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
+    setSavedSignals((prev) => {
+      const next = prev.includes(id)
+        ? prev.filter((item) => item !== id)
+        : [...prev, id];
+      try {
+        localStorage.setItem("vybe-world-pulse-saved", JSON.stringify(next));
+      } catch { }
+      return next;
+    });
   };
 
   return (
@@ -58,8 +104,10 @@ export default function StudentHomePage() {
       {/* Actionable Hero Headline */}
       <div className="flex flex-col">
         <h1 className="text-3xl sm:text-4xl md:text-5xl font-medium tracking-tight text-[#1E1E22] dark:text-white leading-[1.15]">
-          3 Deadlines This Week, <br />
-          <span className="font-medium text-[#1E1E22] dark:text-white">4 Tasks To Go</span>
+          {closingSoonOpps.length} Deadlines This Week, <br />
+          <span className="font-medium text-[#1E1E22] dark:text-white">
+            {pendingTasks} {pendingTasks === 1 ? "Task" : "Tasks"} To Go
+          </span>
         </h1>
         <p className="text-small sm:text-body text-[#6B7280] dark:text-[#D1D5DB] mt-2 font-normal max-w-xl leading-relaxed">
           Your World. Your Guide. Your Growth. Turn signals into actions.
@@ -76,10 +124,7 @@ export default function StudentHomePage() {
           { icon: Clock, value: pendingTasks, label: "Pending Tasks" },
         ]}
         streakDays={5}
-        upNextTasks={[
-          { id: "task-1", title: "Complete SIH architecture diagram", due: "Today, 6:00 PM" },
-          { id: "task-2", title: "Review Supabase RLS policies", due: "Tomorrow" },
-        ]}
+        upNextTasks={liveUpNext}
       />
 
       {/* Section: World Pulse (Dated, Sourced Signals) */}
@@ -107,7 +152,7 @@ export default function StudentHomePage() {
               <Card
                 key={sig.id}
                 variant="liquid-glass"
-                className="flex flex-col justify-between p-5 hover:scale-[1.01] transition-all bg-white/65 dark:bg-[#1C1C20]/75"
+                className="flex flex-col justify-between p-5 hover:scale-[1.01] transition-all"
               >
                 <div className="flex flex-col gap-2.5">
                   <div className="flex items-center justify-between text-caption font-medium text-[#4B5563] dark:text-[#D1D5DB]">
@@ -125,7 +170,16 @@ export default function StudentHomePage() {
                   {/* Relevance Tag */}
                   <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D3E57A]/25 border border-[#D3E57A]/40 text-[#425008] dark:text-[#D3E57A] text-[11px] font-bold w-fit">
                     <Sparkles className="w-3 h-3" />
-                    <span>Matches your skills</span>
+                    <span>
+                      {(() => {
+                        const matched = (worldToAction?.world_pulse?.recommended_trends || []).find(
+                          (t: any) => t.id === sig.id || t.title?.toLowerCase() === sig.title?.toLowerCase()
+                        );
+                        return matched
+                          ? `${matched.match_score || 90}% DNA Match`
+                          : "Matches your skills";
+                      })()}
+                    </span>
                   </div>
 
                   {/* 2-line title clamp with min-height for strictly equal card heights */}

@@ -1,7 +1,39 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { PERSONAS } from "@/lib/data/mock-db";
+import {
+  forwardAuthHeaders,
+  isBackendAuthOrClientError,
+  propagateBackendError,
+  requireProxyRole,
+  resolveServerBackendUrl,
+} from "@/lib/api/proxy-auth";
 
-export async function GET() {
+export const dynamic = "force-dynamic";
+
+export async function GET(request: NextRequest) {
+  const roleError = requireProxyRole(request, ["admin"]);
+  if (roleError) return roleError;
+
+  const headers = forwardAuthHeaders(request);
+  const backendUrl = resolveServerBackendUrl(request);
+  if (backendUrl) {
+    try {
+      const res = await fetch(`${backendUrl}/admin/users`, {
+        headers,
+        cache: "no-store",
+      });
+      if (res.ok) {
+        const json = await res.json();
+        return NextResponse.json(json);
+      }
+      if (isBackendAuthOrClientError(res.status)) {
+        return propagateBackendError(res);
+      }
+    } catch {
+      // Fallback when FastAPI is unavailable
+    }
+  }
+
   const users = [
     {
       id: PERSONAS.beginner.id,

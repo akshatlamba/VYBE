@@ -5,6 +5,8 @@
 // ==============================================================================
 
 import { StudentProfile, WorldSignal, Opportunity } from "../data/mock-db";
+import { detectLanguageFromTextClient } from "../bhasha/languages";
+import { generateLocalizedFallbackResponse } from "../bhasha/pulse-fallback";
 
 export interface ActionProposal {
   kind: "learn" | "build" | "apply";
@@ -18,6 +20,7 @@ export interface PulseResponse {
   why_this: string;
   action_proposals: ActionProposal[];
   opportunity_ids: string[];
+  response_language?: string;
 }
 
 export interface AIProvider {
@@ -25,7 +28,8 @@ export interface AIProvider {
     message: string,
     student: StudentProfile,
     signal?: WorldSignal,
-    recentOpportunities?: Opportunity[]
+    recentOpportunities?: Opportunity[],
+    language?: string
   ): Promise<PulseResponse>;
 }
 
@@ -41,8 +45,17 @@ export class MockAIProvider implements AIProvider {
     message: string,
     student: StudentProfile,
     signal?: WorldSignal,
-    recentOpportunities?: Opportunity[]
+    recentOpportunities?: Opportunity[],
+    language: string = "en"
   ): Promise<PulseResponse> {
+    const resolvedLang = detectLanguageFromTextClient(message, language);
+    if (resolvedLang !== "en") {
+      const localized = generateLocalizedFallbackResponse(resolvedLang, student);
+      if (localized) {
+        return localized;
+      }
+    }
+
     const isStartup = student.primary_goal === "startup" || student.department === "Business";
     const isResearch = student.primary_goal === "research" || student.academic_year.includes("4th");
 

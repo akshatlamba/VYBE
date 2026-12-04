@@ -5,8 +5,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy.orm import Session
 
+from app.auth import (
+    require_authenticated_student,
+    require_claims,
+    verify_student_ownership,
+)
 from app.database.connection import get_db
 from app.database.models import CalendarEntry, Student
+from app.security import sanitize_text
 
 
 router = APIRouter()
@@ -23,6 +29,11 @@ class CalendarEntryCreate(BaseModel):
 
     reminder_enabled: bool = False
     reminder_minutes_before: int = Field(default=30, ge=0, le=10080)
+
+    @field_validator("title", "description", "category", mode="before")
+    @classmethod
+    def sanitize_text_fields(cls, value):
+        return sanitize_text(value)
 
     @field_validator("start_at", "end_at")
     @classmethod
@@ -47,6 +58,11 @@ class CalendarEntryUpdate(BaseModel):
     all_day: Optional[bool] = None
     reminder_enabled: Optional[bool] = None
     reminder_minutes_before: Optional[int] = Field(default=None, ge=0, le=10080)
+
+    @field_validator("title", "description", "category", mode="before")
+    @classmethod
+    def sanitize_text_fields(cls, value):
+        return sanitize_text(value)
 
     @field_validator("start_at", "end_at")
     @classmethod
@@ -85,8 +101,11 @@ def get_calendar_entries(
     student_id: int,
     start: Optional[datetime] = Query(default=None),
     end: Optional[datetime] = Query(default=None),
+    claims: dict = Depends(require_claims),
+    current_student: Student = Depends(require_authenticated_student),
     db: Session = Depends(get_db)
 ):
+    verify_student_ownership(student_id, current_student, claims)
     get_student_or_404(db, student_id)
 
     query = db.query(CalendarEntry).filter(
@@ -113,8 +132,11 @@ def get_calendar_entries(
 def create_calendar_entry(
     student_id: int,
     payload: CalendarEntryCreate,
+    claims: dict = Depends(require_claims),
+    current_student: Student = Depends(require_authenticated_student),
     db: Session = Depends(get_db)
 ):
+    verify_student_ownership(student_id, current_student, claims)
     get_student_or_404(db, student_id)
 
     entry = CalendarEntry(
@@ -133,8 +155,11 @@ def update_calendar_entry(
     student_id: int,
     entry_id: int,
     payload: CalendarEntryUpdate,
+    claims: dict = Depends(require_claims),
+    current_student: Student = Depends(require_authenticated_student),
     db: Session = Depends(get_db)
 ):
+    verify_student_ownership(student_id, current_student, claims)
     entry = db.query(CalendarEntry).filter(
         CalendarEntry.id == entry_id,
         CalendarEntry.student_id == student_id
@@ -166,8 +191,11 @@ def update_calendar_entry(
 def delete_calendar_entry(
     student_id: int,
     entry_id: int,
+    claims: dict = Depends(require_claims),
+    current_student: Student = Depends(require_authenticated_student),
     db: Session = Depends(get_db)
 ):
+    verify_student_ownership(student_id, current_student, claims)
     entry = db.query(CalendarEntry).filter(
         CalendarEntry.id == entry_id,
         CalendarEntry.student_id == student_id

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -23,10 +23,26 @@ import {
 } from "lucide-react";
 import { APPLICATIONS_STORE, Application } from "@/lib/data/mock-db";
 import { api } from "@/lib/api/client";
+import { apiFetch } from "@/lib/auth/auth-context";
 
 export default function TrackerPage() {
   const [activeTab, setActiveTab] = useState<string>("preparing");
   const [apps, setApps] = useState<Application[]>(APPLICATIONS_STORE);
+
+  useEffect(() => {
+    async function loadApplications() {
+      try {
+        const res = await apiFetch("/api/applications", { cache: "no-store" });
+        const json = await res.json();
+        if (json.success && Array.isArray(json.data) && json.data.length > 0) {
+          setApps(json.data);
+        }
+      } catch {
+        // Offline fallback keeps APPLICATIONS_STORE
+      }
+    }
+    loadApplications();
+  }, []);
 
   // Tab counts
   const savedCount = apps.filter((a) => a.stage === "saved").length;
@@ -41,16 +57,30 @@ export default function TrackerPage() {
     { id: "done", label: "Done", count: doneCount },
   ];
 
-  const handleToggleTask = (appId: string, taskId: string) => {
+  const handleToggleTask = async (appId: string, taskId: string) => {
+    const targetApp = apps.find((a) => a.id === appId);
+    const targetTask = targetApp?.tasks.find((t) => t.id === taskId);
+    const nextCompleted = targetTask ? !targetTask.completed : true;
+
     setApps((prev) =>
       prev.map((a) => {
         if (a.id !== appId) return a;
         return {
           ...a,
-          tasks: a.tasks.map((t) => (t.id === taskId ? { ...t, completed: !t.completed } : t)),
+          tasks: a.tasks.map((t) => (t.id === taskId ? { ...t, completed: nextCompleted } : t)),
         };
       })
     );
+
+    try {
+      await apiFetch(`/api/applications/${encodeURIComponent(appId)}/tasks`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ task_id: taskId, completed: nextCompleted }),
+      });
+    } catch {
+      // Offline optimistic state kept
+    }
   };
 
   const handleStageChange = async (appId: string, newStage: Application["stage"]) => {
@@ -58,7 +88,7 @@ export default function TrackerPage() {
       prev.map((a) => (a.id === appId ? { ...a, stage: newStage } : a))
     );
     try {
-      await fetch("/api/applications", {
+      await apiFetch("/api/applications", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: appId, stage: newStage }),
@@ -111,7 +141,7 @@ export default function TrackerPage() {
       </div>
 
       {/* Calendar Export Note */}
-      <div className="px-4 py-2.5 rounded-2xl bg-black/[0.02] dark:bg-white/[0.03] border border-black/5 dark:border-white/5 flex items-center justify-between text-caption text-[#6B7280] dark:text-gray-400">
+      <div className="px-4 py-2.5 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/5 dark:border-white/10 flex items-center justify-between text-caption text-slate-600 dark:text-slate-300">
         <span>🗓️ <strong>Calendar Sync:</strong> Watchlist events can be exported as an <code>.ics</code> file for Google Calendar, Apple Calendar, and Outlook. Automatic two-way cloud synchronization is not configured.</span>
       </div>
 
@@ -141,36 +171,36 @@ export default function TrackerPage() {
 
               <div className="flex flex-col gap-3">
                 {colApps.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-black/10 dark:border-white/10 p-5 text-center flex flex-col items-center justify-center min-h-[120px] text-gray-400 select-none">
+                  <div className="rounded-2xl border border-dashed border-black/10 dark:border-white/15 p-5 text-center flex flex-col items-center justify-center min-h-[120px] text-slate-600 dark:text-slate-300 select-none">
                     <span className="text-caption font-semibold">No opportunities {colStage}</span>
-                    <span className="text-[11px] text-gray-400/80 mt-0.5">Tasks will appear here</span>
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Tasks will appear here</span>
                   </div>
                 ) : (
                   colApps.map((app) => (
                     <Card key={app.id} variant="glass" className="p-4 flex flex-col gap-3">
                       <div className="flex items-start justify-between gap-2">
-                        <span className="text-caption font-bold text-gray-500 uppercase">
+                        <span className="text-caption font-bold text-slate-600 dark:text-slate-300 uppercase">
                           {app.opportunity?.type || "Opportunity"}
                         </span>
-                        <span className="text-caption font-bold text-[#5BAE75]">
+                        <span className="text-caption font-bold text-[#2B7343] dark:text-[#78C991]">
                           {app.fit_score}% Fit
                         </span>
                       </div>
 
-                      <h4 className="text-body font-bold text-[#1E1E22] dark:text-white leading-snug">
+                      <h4 className="text-body font-bold text-[#121218] dark:text-white leading-snug">
                         {app.opportunity?.title || "Prasunex Innovathon"}
                       </h4>
 
                       {/* Tasks checklist */}
                       {app.tasks && app.tasks.length > 0 && (
-                        <div className="flex flex-col gap-1.5 pt-2 border-t border-black/5 dark:border-white/5">
-                          <span className="text-[11px] font-bold text-gray-400 uppercase">
+                        <div className="flex flex-col gap-1.5 pt-2 border-t border-black/5 dark:border-white/10">
+                          <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase">
                             Action Checklist
                           </span>
                           {app.tasks.slice(0, 3).map((task) => (
                             <label
                               key={task.id}
-                              className="flex items-center gap-2 cursor-pointer select-none text-caption text-[#1E1E22] dark:text-gray-300"
+                              className="flex items-center gap-2 cursor-pointer select-none text-caption text-[#121218] dark:text-slate-200"
                             >
                               <input
                                 type="checkbox"
@@ -178,7 +208,7 @@ export default function TrackerPage() {
                                 onChange={() => handleToggleTask(app.id, task.id)}
                                 className="w-3.5 h-3.5 rounded accent-[#1E1E22]"
                               />
-                              <span className={task.completed ? "line-through text-gray-400" : ""}>
+                              <span className={task.completed ? "line-through text-slate-500 dark:text-slate-400" : ""}>
                                 {task.title}
                               </span>
                             </label>
@@ -186,16 +216,16 @@ export default function TrackerPage() {
                         </div>
                       )}
 
-                      <div className="pt-2 flex items-center justify-between border-t border-black/5 dark:border-white/5">
+                      <div className="pt-2 flex items-center justify-between border-t border-black/5 dark:border-white/10">
                         <select
                           value={app.stage}
                           onChange={(e) => handleStageChange(app.id, e.target.value as any)}
-                          className="text-caption bg-transparent font-semibold text-gray-500 outline-none cursor-pointer"
+                          className="text-caption bg-transparent font-semibold text-slate-600 dark:text-slate-200 outline-none cursor-pointer"
                         >
-                          <option value="saved">Move to Saved</option>
-                          <option value="preparing">Move to Preparing</option>
-                          <option value="applied">Move to Applied</option>
-                          <option value="done">Move to Done</option>
+                          <option value="saved" className="bg-white dark:bg-[#1E1E24] text-[#1E1E22] dark:text-white">Move to Saved</option>
+                          <option value="preparing" className="bg-white dark:bg-[#1E1E24] text-[#1E1E22] dark:text-white">Move to Preparing</option>
+                          <option value="applied" className="bg-white dark:bg-[#1E1E24] text-[#1E1E22] dark:text-white">Move to Applied</option>
+                          <option value="done" className="bg-white dark:bg-[#1E1E24] text-[#1E1E22] dark:text-white">Move to Done</option>
                         </select>
 
                         <Link href={`/radar/${app.opportunity_id}`}>
@@ -216,14 +246,14 @@ export default function TrackerPage() {
       {/* MOBILE & TABLET TIMELINE VIEW (<1024px) */}
       <div className="lg:hidden flex flex-col gap-4">
         {activeApps.length === 0 ? (
-          <div className="p-8 text-center text-gray-500 rounded-[28px] glass-surface">
+          <div className="p-8 text-center text-slate-600 dark:text-slate-300 rounded-[28px] glass-surface">
             No opportunities in this stage. Discover more from Opportunity Radar!
           </div>
         ) : (
           activeApps.map((app) => (
             <Card key={app.id} variant="glass" className="p-6 flex flex-col gap-4">
               <div className="flex items-center justify-between">
-                <span className="text-caption font-semibold text-gray-500 uppercase">
+                <span className="text-caption font-semibold text-slate-600 dark:text-slate-300 uppercase">
                   {app.opportunity?.organizer || "Organizer"}
                 </span>
                 <span className="px-3 py-0.5 rounded-full text-caption font-bold bg-[#D3E57A] text-[#1E1E22]">
@@ -232,17 +262,17 @@ export default function TrackerPage() {
               </div>
 
               <div>
-                <h3 className="text-h3 font-bold text-[#1E1E22] dark:text-white">
+                <h3 className="text-h3 font-bold text-[#121218] dark:text-white">
                   {app.opportunity?.title || "Prasunex Innovathon 2026"}
                 </h3>
-                <p className="text-small text-gray-500 mt-1">
+                <p className="text-small text-slate-600 dark:text-slate-300 mt-1">
                   {app.notes}
                 </p>
               </div>
 
               {/* Tasks Timeline */}
-              <div className="flex flex-col gap-2 pt-2 border-t border-black/5 dark:border-white/5">
-                <span className="text-caption font-bold text-gray-400 uppercase">
+              <div className="flex flex-col gap-2 pt-2 border-t border-black/5 dark:border-white/10">
+                <span className="text-caption font-bold text-slate-600 dark:text-slate-300 uppercase">
                   Preparation Tasks
                 </span>
                 {app.tasks.map((task) => (
@@ -257,7 +287,7 @@ export default function TrackerPage() {
                         onChange={() => handleToggleTask(app.id, task.id)}
                         className="w-4 h-4 rounded accent-[#1E1E22]"
                       />
-                      <span className={task.completed ? "line-through text-gray-400" : "font-medium"}>
+                      <span className={task.completed ? "line-through text-slate-500 dark:text-slate-400" : "font-medium"}>
                         {task.title}
                       </span>
                     </label>
@@ -272,10 +302,10 @@ export default function TrackerPage() {
                   onChange={(e) => handleStageChange(app.id, e.target.value as any)}
                   className="text-small bg-transparent font-semibold text-[#1E1E22] dark:text-white outline-none cursor-pointer"
                 >
-                  <option value="saved">Stage: Saved</option>
-                  <option value="preparing">Stage: Preparing</option>
-                  <option value="applied">Stage: Applied</option>
-                  <option value="done">Stage: Done</option>
+                  <option value="saved" className="bg-white dark:bg-[#1E1E24] text-[#1E1E22] dark:text-white">Stage: Saved</option>
+                  <option value="preparing" className="bg-white dark:bg-[#1E1E24] text-[#1E1E22] dark:text-white">Stage: Preparing</option>
+                  <option value="applied" className="bg-white dark:bg-[#1E1E24] text-[#1E1E22] dark:text-white">Stage: Applied</option>
+                  <option value="done" className="bg-white dark:bg-[#1E1E24] text-[#1E1E22] dark:text-white">Stage: Done</option>
                 </select>
 
                 <Link href={`/radar/${app.opportunity_id}`}>

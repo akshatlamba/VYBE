@@ -2,6 +2,8 @@
 # Environment variables and secrets
 .env
 .env.*
+.vybe_session_key
+vybe_dev.db
 
 # Allow example configuration
 !.env.example

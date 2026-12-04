@@ -1,12 +1,12 @@
 
 from datetime import datetime
-from urllib.parse import urlparse
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
+from app.auth import require_authenticated_student, require_claims, verify_student_ownership
 from app.database.connection import get_db
 from app.database.models import (
     Student,
@@ -14,6 +14,7 @@ from app.database.models import (
     Milestone,
     ProjectEvidence
 )
+from app.security import sanitize_text, validate_safe_http_url
 
 
 router = APIRouter()
@@ -61,15 +62,12 @@ class EvidenceCreate(BaseModel):
     @field_validator("url")
     @classmethod
     def validate_url(cls, value):
-        parsed = urlparse(value)
+        return validate_safe_http_url(value) or ""
 
-        if parsed.scheme not in ("http", "https") or not parsed.netloc:
-            raise ValueError("Please provide a valid HTTP or HTTPS URL.")
-
-        if parsed.username or parsed.password:
-            raise ValueError("URLs containing credentials are not allowed.")
-
-        return value
+    @field_validator("title")
+    @classmethod
+    def clean_title(cls, value):
+        return sanitize_text(value, 150) or ""
 
 
 # -----------------------------------
@@ -173,8 +171,12 @@ def get_project_or_404(project_id, db):
 @router.post("/projects")
 def create_project(
     request: ProjectCreate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    claims: dict = Depends(require_claims),
+    current_student: Student = Depends(require_authenticated_student),
 ):
+    verify_student_ownership(request.student_id, current_student, claims)
+
     student = db.query(Student).filter(
         Student.id == request.student_id
     ).first()
@@ -187,9 +189,9 @@ def create_project(
 
     project = Project(
         student_id=request.student_id,
-        title=request.title,
-        description=request.description,
-        category=request.category,
+        title=sanitize_text(request.title, 150) or request.title,
+        description=sanitize_text(request.description, 4000),
+        category=sanitize_text(request.category, 100),
         status="not_started"
     )
 
@@ -212,8 +214,12 @@ def create_project(
 @router.get("/projects/student/{student_id}")
 def get_student_projects(
     student_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    claims: dict = Depends(require_claims),
+    current_student: Student = Depends(require_authenticated_student),
 ):
+    verify_student_ownership(student_id, current_student, claims)
+
     student = db.query(Student).filter(
         Student.id == student_id
     ).first()
@@ -246,9 +252,12 @@ def get_student_projects(
 @router.get("/projects/{project_id}")
 def get_project(
     project_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    claims: dict = Depends(require_claims),
+    current_student: Student = Depends(require_authenticated_student),
 ):
     project = get_project_or_404(project_id, db)
+    verify_student_ownership(project.student_id, current_student, claims)
 
     return {
         "project": serialize_project(project)
@@ -264,13 +273,18 @@ def get_project(
 def update_project(
     project_id: int,
     request: ProjectUpdate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    claims: dict = Depends(require_claims),
+    current_student: Student = Depends(require_authenticated_student),
 ):
     project = get_project_or_404(project_id, db)
+    verify_student_ownership(project.student_id, current_student, claims)
 
     updates = request.model_dump(exclude_unset=True)
 
     for field, value in updates.items():
+        if isinstance(value, str) and field in ("title", "description", "category"):
+            value = sanitize_text(value)
         setattr(project, field, value)
 
     project.updated_at = datetime.utcnow()
@@ -293,14 +307,17 @@ def update_project(
 def create_milestone(
     project_id: int,
     request: MilestoneCreate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    claims: dict = Depends(require_claims),
+    current_student: Student = Depends(require_authenticated_student),
 ):
     project = get_project_or_404(project_id, db)
+    verify_student_ownership(project.student_id, current_student, claims)
 
     milestone = Milestone(
         project_id=project_id,
-        title=request.title,
-        description=request.description,
+        title=sanitize_text(request.title, 150) or request.title,
+        description=sanitize_text(request.description, 2000),
         status="not_started"
     )
 
@@ -323,7 +340,9 @@ def create_milestone(
 def update_milestone(
     milestone_id: int,
     request: MilestoneUpdate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    claims: dict = Depends(require_claims),
+    current_student: Student = Depends(require_authenticated_student),
 ):
     milestone = db.query(Milestone).filter(
         Milestone.id == milestone_id
@@ -335,9 +354,17 @@ def update_milestone(
             detail="Milestone not found."
         )
 
+    project = db.query(Project).filter(
+        Project.id == milestone.project_id
+    ).first()
+    if project:
+        verify_student_ownership(project.student_id, current_student, claims)
+
     updates = request.model_dump(exclude_unset=True)
 
     for field, value in updates.items():
+        if isinstance(value, str) and field in ("title", "description"):
+            value = sanitize_text(value)
         setattr(milestone, field, value)
 
     if milestone.status == "completed":
@@ -345,10 +372,6 @@ def update_milestone(
             milestone.completed_at = datetime.utcnow()
     else:
         milestone.completed_at = None
-
-    project = db.query(Project).filter(
-        Project.id == milestone.project_id
-    ).first()
 
     if project:
         project.updated_at = datetime.utcnow()
@@ -371,9 +394,12 @@ def update_milestone(
 def add_project_evidence(
     project_id: int,
     request: EvidenceCreate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    claims: dict = Depends(require_claims),
+    current_student: Student = Depends(require_authenticated_student),
 ):
     project = get_project_or_404(project_id, db)
+    verify_student_ownership(project.student_id, current_student, claims)
 
     evidence = ProjectEvidence(
         project_id=project_id,
@@ -400,8 +426,11 @@ def add_project_evidence(
 @router.get("/summary/{student_id}")
 def get_growth_summary(
     student_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    claims: dict = Depends(require_claims),
+    current_student: Student = Depends(require_authenticated_student),
 ):
+    verify_student_ownership(student_id, current_student, claims)
     student = db.query(Student).filter(Student.id == student_id).first()
     if not student:
         raise HTTPException(
@@ -414,20 +443,40 @@ def get_growth_summary(
     ).all()
 
     total = len(projects)
-    verified = sum(1 for p in projects if getattr(p, "verification_status", None) == "verified")
-    link_supported = sum(
-        1 for p in projects
-        if getattr(p, "verification_status", None) == "link_supported" or any(e.url for e in p.evidence)
-    )
-    self_reported = max(0, total - verified - link_supported)
+    verified = 0
+    link_supported = 0
+    self_reported = 0
+    total_milestones = 0
+    completed_milestones = 0
+    status_counts = {"not_started": 0, "in_progress": 0, "completed": 0}
 
     skills = set()
     for p in projects:
+        status_key = p.status if p.status in status_counts else "not_started"
+        status_counts[status_key] += 1
+
+        has_links = any(bool(e.url and e.url.startswith("http")) for e in p.evidence)
+        explicit_status = getattr(p, "verification_status", None)
+        if explicit_status == "verified":
+            verified += 1
+        elif explicit_status == "link_supported" or (explicit_status is None and has_links):
+            link_supported += 1
+        else:
+            self_reported += 1
+
+        total_milestones += len(p.milestones)
+        completed_milestones += sum(1 for m in p.milestones if m.status == "completed")
+
         if p.category:
             skills.add(p.category)
+        for m in p.milestones:
+            if m.title:
+                skills.add(m.title)
         for e in p.evidence:
             if e.evidence_type:
                 skills.add(e.evidence_type.replace("_", " ").title())
+
+    completion_rate = round((completed_milestones / total_milestones) * 100) if total_milestones else 0
 
     return {
         "student_id": student_id,
@@ -435,6 +484,10 @@ def get_growth_summary(
         "verified_count": verified,
         "link_supported_count": link_supported,
         "self_reported_count": self_reported,
-        "skills_gained": list(skills)
+        "total_milestones": total_milestones,
+        "completed_milestones": completed_milestones,
+        "completion_rate": completion_rate,
+        "status_counts": status_counts,
+        "skills_gained": list(skills),
     }
 

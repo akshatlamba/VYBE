@@ -45,9 +45,9 @@ export function DarkFeatureCard({
     <div
       className={cn(
         "rounded-[28px] sm:rounded-[32px] p-6 sm:p-7 md:p-8 flex flex-col justify-between",
-        "bg-[#202026] text-white",
-        "border border-white/[0.08]",
-        "shadow-[0_16px_40px_-10px_rgba(0,0,0,0.35)]",
+        "bg-[#14141C]/[0.58] backdrop-blur-2xl backdrop-saturate-[165%] text-white",
+        "border border-white/[0.15]",
+        "shadow-[0_18px_48px_-12px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.18)]",
         className
       )}
     >

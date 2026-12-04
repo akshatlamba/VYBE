@@ -111,6 +111,12 @@ class Project(Base):
         default="not_started"
     )
 
+    verification_status = Column(
+        String(30),
+        nullable=True,
+        default=None
+    )
+
     created_at = Column(
         DateTime,
         default=datetime.utcnow,
@@ -666,4 +672,221 @@ class CommunityReport(Base):
 
     status = Column(String(30), nullable=False, default="pending", index=True)
 
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+# ==========================================
+# OPPORTUNITY CATALOGUE & ACTION TRACKER
+# ==========================================
+
+class Opportunity(Base):
+    __tablename__ = "opportunities"
+
+    id = Column(Integer, primary_key=True, index=True)
+    slug = Column(String(60), unique=True, index=True, nullable=False)
+    title = Column(String(200), nullable=False)
+    organizer = Column(String(200), nullable=False)
+    type = Column(String(60), nullable=False, index=True)
+    source_url = Column(Text, nullable=False)
+    source_status = Column(String(30), nullable=False, default="sourced")
+    dates = Column(String(120), nullable=False)
+    deadline = Column(String(60), nullable=False)
+    cost = Column(Integer, nullable=False, default=0)
+    format = Column(String(30), nullable=False, default="online")
+    location = Column(String(150), nullable=False, default="Remote")
+    level = Column(String(40), nullable=False, default="All Levels")
+    eligibility_json = Column(Text, nullable=False, default="{}")
+    description = Column(Text, nullable=False)
+    checklist_json = Column(Text, nullable=False, default="[]")
+    skills_json = Column(Text, nullable=False, default="[]")
+    status = Column(String(30), nullable=False, default="active", index=True)
+    last_checked_at = Column(String(60), nullable=False)
+    is_sample = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class Application(Base):
+    __tablename__ = "applications"
+
+    id = Column(Integer, primary_key=True, index=True)
+    slug = Column(String(60), unique=True, index=True, nullable=False)
+    student_id = Column(
+        Integer,
+        ForeignKey("students.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True
+    )
+    student_key = Column(String(80), nullable=False, default="persona-beginner-001", index=True)
+    opportunity_slug = Column(String(60), nullable=False, index=True)
+    stage = Column(String(30), nullable=False, default="preparing", index=True)
+    notes = Column(Text, nullable=True)
+    fit_score = Column(Integer, nullable=False, default=80)
+    fit_breakdown_json = Column(Text, nullable=False, default="{}")
+    readiness_snapshot_json = Column(Text, nullable=False, default="{}")
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    tasks = relationship(
+        "ApplicationTask",
+        back_populates="application",
+        cascade="all, delete-orphan"
+    )
+
+
+class ApplicationTask(Base):
+    __tablename__ = "application_tasks"
+
+    id = Column(Integer, primary_key=True, index=True)
+    slug = Column(String(60), unique=True, index=True, nullable=False)
+    application_id = Column(
+        Integer,
+        ForeignKey("applications.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True
+    )
+    title = Column(String(200), nullable=False)
+    due_date = Column(String(40), nullable=False)
+    priority = Column(String(20), nullable=False, default="medium")
+    completed = Column(Boolean, nullable=False, default=False)
+
+    application = relationship("Application", back_populates="tasks")
+
+
+# ==========================================
+# MENTOR PORTAL
+# ==========================================
+
+class MentorMentee(Base):
+    __tablename__ = "mentor_mentees"
+
+    id = Column(Integer, primary_key=True, index=True)
+    slug = Column(String(40), unique=True, index=True, nullable=False)
+    name = Column(String(120), nullable=False)
+    initials = Column(String(10), nullable=False)
+    track = Column(String(150), nullable=False)
+    department = Column(String(100), nullable=False)
+    year = Column(String(40), nullable=False)
+    readiness = Column(Integer, nullable=False, default=75)
+    active_opportunity = Column(String(200), nullable=False)
+    last_check_in = Column(String(60), nullable=False, default="Recently")
+    status = Column(String(30), nullable=False, default="On Track")
+    latest_note = Column(Text, nullable=True)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class MentorEndorsement(Base):
+    __tablename__ = "mentor_endorsements"
+
+    id = Column(Integer, primary_key=True, index=True)
+    slug = Column(String(40), unique=True, index=True, nullable=False)
+    student_name = Column(String(120), nullable=False)
+    initials = Column(String(10), nullable=False)
+    milestone_title = Column(String(220), nullable=False)
+    category = Column(String(80), nullable=False)
+    evidence_type = Column(String(80), nullable=False)
+    evidence_url = Column(Text, nullable=False)
+    submitted_at = Column(String(60), nullable=False)
+    summary = Column(Text, nullable=False)
+    status = Column(String(30), nullable=False, default="pending", index=True)
+    reviewer_note = Column(Text, nullable=True)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class MentorOfficeHour(Base):
+    __tablename__ = "mentor_office_hours"
+
+    id = Column(Integer, primary_key=True, index=True)
+    slug = Column(String(40), unique=True, index=True, nullable=False)
+    student_or_squad = Column(String(160), nullable=False)
+    topic = Column(String(200), nullable=False)
+    time_slot = Column(String(80), nullable=False)
+    mode = Column(String(80), nullable=False, default="Online · Google Meet")
+    status = Column(String(30), nullable=False, default="Confirmed")
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+# ==========================================
+# ADMIN OPERATIONS & PLATFORM ACCOUNTS
+# ==========================================
+
+class AdminUrgentVerification(Base):
+    __tablename__ = "admin_urgent_verifications"
+
+    id = Column(Integer, primary_key=True, index=True)
+    slug = Column(String(40), unique=True, index=True, nullable=False)
+    student_name = Column(String(120), nullable=False)
+    avatar_seed = Column(String(10), nullable=False)
+    achievement_title = Column(String(220), nullable=False)
+    evidence_type = Column(String(80), nullable=False)
+    evidence_url = Column(Text, nullable=False)
+    status = Column(String(30), nullable=False, default="pending", index=True)
+    timestamp_label = Column(String(60), nullable=False)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class AdminAuditLog(Base):
+    __tablename__ = "admin_audit_logs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    action = Column(String(80), nullable=False)
+    actor = Column(String(120), nullable=False)
+    target = Column(String(120), nullable=False)
+    details = Column(Text, nullable=False)
+    timestamp = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class PlatformAccount(Base):
+    __tablename__ = "platform_accounts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    external_id = Column(String(60), unique=True, index=True, nullable=False)
+    name = Column(String(120), nullable=False)
+    email = Column(String(254), unique=True, index=True, nullable=False)
+    role = Column(String(30), nullable=False, default="student", index=True)
+    academic_year = Column(String(40), nullable=False)
+    department = Column(String(100), nullable=False)
+    avatar_url = Column(String(255), nullable=True)
+    student_id = Column(Integer, ForeignKey("students.id", ondelete="SET NULL"), nullable=True)
+
+
+# ==========================================
+# COMMUNITY HUB: CHANNELS & MESSAGES
+# ==========================================
+
+class CommunityChannel(Base):
+    __tablename__ = "community_channels"
+
+    id = Column(Integer, primary_key=True, index=True)
+    slug = Column(String(60), unique=True, index=True, nullable=False)
+    name = Column(String(100), nullable=False)
+    category = Column(String(80), nullable=False)
+    channel_type = Column(String(20), nullable=False, default="text")
+    unread = Column(Integer, nullable=True)
+    topic = Column(Text, nullable=True)
+    active_speakers_json = Column(Text, nullable=True)
+    sort_order = Column(Integer, nullable=False, default=0)
+
+
+class CommunityChannelMessage(Base):
+    __tablename__ = "community_channel_messages"
+
+    id = Column(Integer, primary_key=True, index=True)
+    slug = Column(String(80), unique=True, index=True, nullable=False)
+    channel_slug = Column(
+        String(60),
+        ForeignKey("community_channels.slug", ondelete="CASCADE"),
+        nullable=False,
+        index=True
+    )
+    author_name = Column(String(100), nullable=False)
+    author_role = Column(String(30), nullable=False, default="builder")
+    author_role_label = Column(String(40), nullable=True)
+    avatar_url = Column(String(255), nullable=True)
+    initials = Column(String(10), nullable=False)
+    timestamp_label = Column(String(60), nullable=False)
+    content = Column(Text, nullable=False)
+    is_bot = Column(Boolean, nullable=False, default=False)
+    code_snippet_json = Column(Text, nullable=True)
+    embed_json = Column(Text, nullable=True)
+    reactions_json = Column(Text, nullable=False, default="[]")
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)

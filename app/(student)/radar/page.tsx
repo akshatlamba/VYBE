@@ -31,7 +31,24 @@ export default function OpportunityRadarPage() {
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedDate, setSelectedDate] = useState("2026-11-25");
   const [compareList, setCompareList] = useState<string[]>([]);
+  const [compareNotice, setCompareNotice] = useState<string>("");
+  const [opportunities, setOpportunities] = useState<Opportunity[]>(INITIAL_OPPORTUNITIES);
   const { user } = useAuth();
+
+  useEffect(() => {
+    async function loadOpportunities() {
+      try {
+        const res = await fetch("/api/opportunities", { cache: "no-store" });
+        const json = await res.json();
+        if (json.success && Array.isArray(json.data) && json.data.length > 0) {
+          setOpportunities(json.data);
+        }
+      } catch {
+        // Keep initial seeded opportunities offline
+      }
+    }
+    loadOpportunities();
+  }, []);
   const student = useMemo(() => {
     return {
       ...PERSONAS.beginner,
@@ -53,7 +70,7 @@ export default function OpportunityRadarPage() {
   ];
 
   // Process opportunities: hard eligibility + weighted fit + readiness
-  const processedOpportunities = INITIAL_OPPORTUNITIES.map((opp) => {
+  const processedOpportunities = opportunities.map((opp) => {
     const eligibility = checkEligibility(student, opp);
     const fit = calculateFitScore(student, opp);
     const readiness = assessReadiness(student, opp);
@@ -92,17 +109,32 @@ export default function OpportunityRadarPage() {
   const toggleCompare = (id: string) => {
     if (compareList.includes(id)) {
       setCompareList(compareList.filter((x) => x !== id));
+      setCompareNotice("");
     } else {
       if (compareList.length < 3) {
         setCompareList([...compareList, id]);
+        setCompareNotice("");
       } else {
-        alert("You can compare up to 3 opportunities at a time.");
+        setCompareNotice("You can compare up to 3 opportunities at a time.");
+        setTimeout(() => setCompareNotice(""), 3000);
       }
     }
   };
 
   return (
     <div className="flex flex-col gap-6 py-2">
+      {compareNotice && (
+        <div className="px-4 py-2.5 rounded-2xl bg-[#E7A23C]/15 border border-[#E7A23C]/40 text-small font-semibold text-[#9C610F] dark:text-[#F3BA62] flex items-center justify-between">
+          <span>{compareNotice}</span>
+          <button
+            type="button"
+            onClick={() => setCompareNotice("")}
+            className="text-caption underline ml-4 cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
       {/* Radar Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
@@ -130,7 +162,7 @@ export default function OpportunityRadarPage() {
 
       {/* Search Pill Bar */}
       <div className="relative">
-        <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
+        <div className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-300">
           <Search className="w-5 h-5" strokeWidth={1.75} />
         </div>
         <input
@@ -138,7 +170,7 @@ export default function OpportunityRadarPage() {
           placeholder="Search by role, organizer, or skill (e.g. Python, AI Agents, Hackathon)..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="w-full h-14 pl-12 pr-4 rounded-full text-body bg-white/80 dark:bg-[#1E1E24]/80 backdrop-blur-xl border border-white/60 dark:border-white/10 shadow-sm outline-none focus:ring-2 focus:ring-[#1E1E22]/10 dark:focus:ring-white/10"
+          className="w-full h-14 pl-12 pr-4 rounded-full text-body text-[#121218] dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 bg-white/[0.52] dark:bg-[#14141C]/[0.48] backdrop-blur-2xl backdrop-saturate-[165%] border border-white/65 dark:border-white/[0.14] shadow-sm outline-none focus:ring-2 focus:ring-[#1E1E22]/15 dark:focus:ring-[#D3E57A]/35"
         />
       </div>
 
@@ -160,10 +192,10 @@ export default function OpportunityRadarPage() {
       <div className="p-4 sm:p-5 rounded-[28px] glass-surface flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex flex-col gap-2 min-w-0">
           <div className="flex items-center justify-between px-1">
-            <span className="text-caption font-bold text-[#6B7280] dark:text-gray-400 uppercase tracking-wider">
+            <span className="text-caption font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
               Upcoming Deadlines This Week
             </span>
-            <span className="text-caption text-gray-400 md:hidden">
+            <span className="text-caption text-slate-600 dark:text-slate-300 md:hidden">
               Selected: {selectedDate}
             </span>
           </div>
@@ -178,11 +210,11 @@ export default function OpportunityRadarPage() {
         <div className="hidden md:flex flex-col items-end gap-1.5 pl-6 border-l border-black/5 dark:border-white/10 shrink-0">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-caption font-bold text-[#1E1E22] dark:text-white">
+            <span className="text-caption font-bold text-[#121218] dark:text-white">
               Selected: {new Date(selectedDate).toLocaleDateString("en-US", { month: "short", day: "numeric", weekday: "short" })}
             </span>
           </div>
-          <span className="text-[11px] text-[#6B7280] dark:text-gray-400">
+          <span className="text-[11px] text-slate-600 dark:text-slate-300">
             {filtered.length} matching opportunities available
           </span>
         </div>
@@ -191,10 +223,10 @@ export default function OpportunityRadarPage() {
       {/* Opportunity Cards List */}
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between px-1">
-          <span className="text-small font-semibold text-[#6B7280] dark:text-gray-400">
+          <span className="text-small font-semibold text-slate-600 dark:text-slate-300">
             Showing {filtered.length} opportunities (Sorted by explainable fit)
           </span>
-          <span className="text-caption text-gray-400">
+          <span className="text-caption text-slate-600 dark:text-slate-300">
             Strict hard eligibility applied
           </span>
         </div>
@@ -208,17 +240,17 @@ export default function OpportunityRadarPage() {
               key={item.id}
               variant="glass"
               className={`p-6 sm:p-7 flex flex-col gap-5 transition-all ${
-                !isEligible ? "opacity-70 bg-gray-50/50 dark:bg-black/20" : ""
+                !isEligible ? "opacity-75 bg-gray-50/50 dark:bg-black/25" : ""
               }`}
             >
               {/* Card Header Row: Source Badge, Type, Organizer, Compare Checkbox */}
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 flex-wrap">
                   <SourceBadge status={item.source_status} />
-                  <span className="px-3 py-1 rounded-full text-caption font-semibold bg-black/5 dark:bg-white/10 text-[#1E1E22] dark:text-gray-200">
+                  <span className="px-3 py-1 rounded-full text-caption font-semibold bg-black/5 dark:bg-white/10 text-[#121218] dark:text-slate-200">
                     {item.type}
                   </span>
-                  <span className="text-caption text-[#6B7280] dark:text-gray-400 font-medium">
+                  <span className="text-caption text-slate-600 dark:text-slate-300 font-medium">
                     by {item.organizer}
                   </span>
                 </div>
@@ -229,7 +261,7 @@ export default function OpportunityRadarPage() {
                   className={`text-caption font-semibold px-3 py-1 rounded-full border transition-all btn-press ${
                     isSelectedForCompare
                       ? "bg-[#1E1E22] text-white border-[#1E1E22] dark:bg-white dark:text-[#1E1E22]"
-                      : "bg-white/60 dark:bg-white/10 border-black/10 dark:border-white/10 text-gray-600 dark:text-gray-300"
+                      : "bg-white/75 dark:bg-white/10 border-black/10 dark:border-white/15 text-slate-700 dark:text-slate-200"
                   }`}
                 >
                   {isSelectedForCompare ? "✓ Added to Compare" : "+ Compare"}
@@ -246,7 +278,7 @@ export default function OpportunityRadarPage() {
                     strokeWidth={8}
                     textClassName="text-body font-bold"
                   />
-                  <span className="text-[11px] font-semibold text-gray-500 uppercase tracking-tight">
+                  <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-tight">
                     Fit Score
                   </span>
                 </div>
@@ -254,7 +286,7 @@ export default function OpportunityRadarPage() {
                 {/* Details */}
                 <div className="flex flex-col gap-2 min-w-0">
                   <div className="flex items-baseline gap-2 flex-wrap">
-                    <h3 className="text-h2 font-bold text-[#1E1E22] dark:text-white tracking-tight">
+                    <h3 className="text-h2 font-bold text-[#121218] dark:text-white tracking-tight">
                       {item.title}
                     </h3>
                     {isEligible ? (
@@ -269,22 +301,22 @@ export default function OpportunityRadarPage() {
                     )}
                   </div>
 
-                  <p className="text-body text-[#6B7280] dark:text-gray-300">
+                  <p className="text-body text-slate-600 dark:text-slate-200">
                     {item.description}
                   </p>
 
                   {/* Meta chips row */}
-                  <div className="flex flex-wrap items-center gap-3 text-caption text-[#6B7280] dark:text-gray-400 pt-1">
+                  <div className="flex flex-wrap items-center gap-3 text-caption text-slate-600 dark:text-slate-300 pt-1">
                     <span className="flex items-center gap-1">
                       <Clock className="w-3.5 h-3.5" />
                       Deadline: {new Date(item.deadline).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                     </span>
                     <span>·</span>
-                    <span>Format: <strong className="text-[#1E1E22] dark:text-white capitalize">{item.format}</strong></span>
+                    <span>Format: <strong className="text-[#121218] dark:text-white capitalize">{item.format}</strong></span>
                     <span>·</span>
-                    <span>Cost: <strong className="text-[#1E1E22] dark:text-white">{item.cost === 0 ? "Free" : `₹${item.cost}`}</strong></span>
+                    <span>Cost: <strong className="text-[#121218] dark:text-white">{item.cost === 0 ? "Free" : `₹${item.cost}`}</strong></span>
                     <span>·</span>
-                    <span>Level: <strong className="text-[#1E1E22] dark:text-white">{item.level}</strong></span>
+                    <span>Level: <strong className="text-[#121218] dark:text-white">{item.level}</strong></span>
                   </div>
 
                   {/* Readiness Bar */}
@@ -298,9 +330,9 @@ export default function OpportunityRadarPage() {
               </div>
 
               {/* Footer Row: Explainable Reasons & Action Button */}
-              <div className="pt-4 border-t border-black/5 dark:border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="text-small text-[#6B7280] dark:text-gray-400">
-                  💡 <span className="font-semibold text-[#1E1E22] dark:text-gray-200">Why it fits:</span>{" "}
+              <div className="pt-4 border-t border-black/5 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="text-small text-slate-600 dark:text-slate-300">
+                  💡 <span className="font-semibold text-[#121218] dark:text-white">Why it fits:</span>{" "}
                   {item.fit.reasons[0]}
                 </div>
 

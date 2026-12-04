@@ -1,13 +1,13 @@
 "use client";
 
 import React, { useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { Header } from "./header";
 import { BottomNav } from "./bottom-nav";
 import { IconRail } from "./icon-rail";
 import { Sidebar } from "./sidebar";
-import { STUDENT_NAV, INSTITUTION_NAV, ADMIN_NAV } from "./nav-items";
+import { STUDENT_NAV } from "./nav-items";
 import { Modal } from "../ui/modal";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -15,9 +15,11 @@ import { Textarea } from "../ui/textarea";
 import { Select } from "../ui/select";
 import { SkillTag } from "../ui/badge";
 import { Plus, CheckCircle2, BookmarkPlus, Sparkles } from "lucide-react";
-import { AuthProvider, useAuth } from "@/lib/auth/auth-context";
+import { apiFetch, AuthProvider, useAuth } from "@/lib/auth/auth-context";
 import { QuickChatPanel } from "../pulse/quick-chat-panel";
 import { FloatingPulseButton } from "../pulse/floating-pulse-button";
+import { GlassAtmosphereBackground } from "./glass-atmosphere-background";
+import { AppFooter } from "./app-footer";
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -25,34 +27,10 @@ interface AppShellProps {
 
 function AppShellContent({ children }: AppShellProps) {
   const pathname = usePathname();
-  const router = useRouter();
   const { user } = useAuth();
   const [quickPulseOpen, setQuickPulseOpen] = useState(false);
 
-  // Role management state (student / staff / admin)
-  const [role, setRole] = useState<"student" | "staff" | "admin">(() => {
-    if (pathname.startsWith("/institution")) return "staff";
-    if (pathname.startsWith("/admin")) return "admin";
-    return "student";
-  });
-
-  const handleRoleChange = (newRole: "student" | "staff" | "admin") => {
-    setRole(newRole);
-    if (newRole === "student" && (pathname.startsWith("/institution") || pathname.startsWith("/admin"))) {
-      router.push("/");
-    } else if (newRole === "staff") {
-      router.push("/institution");
-    } else if (newRole === "admin") {
-      router.push("/admin");
-    }
-  };
-
-  const navItems =
-    role === "staff"
-      ? INSTITUTION_NAV
-      : role === "admin"
-      ? ADMIN_NAV
-      : STUDENT_NAV;
+  const navItems = STUDENT_NAV;
 
   // Quick Action Modal State
   const [quickActionOpen, setQuickActionOpen] = useState(false);
@@ -88,7 +66,7 @@ function AppShellContent({ children }: AppShellProps) {
     if (!outcomeTitle) return;
 
     try {
-      await fetch("/api/outcomes", {
+      await apiFetch("/api/outcomes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -119,7 +97,15 @@ function AppShellContent({ children }: AppShellProps) {
 
   if (pathname.startsWith("/admin")) {
     return (
-      <main className="min-h-screen w-full bg-[#0B0C10] text-white selection:bg-[#F97316] selection:text-white">
+      <main className="min-h-screen w-full selection:bg-[#D3E57A] selection:text-[#12131C]">
+        {children}
+      </main>
+    );
+  }
+
+  if (pathname.startsWith("/mentor")) {
+    return (
+      <main className="min-h-screen w-full bg-[#0B0C10] text-white selection:bg-[#D3E57A] selection:text-[#12131C]">
         {children}
       </main>
     );
@@ -153,16 +139,12 @@ function AppShellContent({ children }: AppShellProps) {
   return (
     <div
       className={cn(
-        "flex flex-col relative text-[#1E1E22] dark:text-white overflow-x-hidden w-full",
+        "flex flex-col relative isolate bg-[#F6F4FB] dark:bg-[#07080F] text-[#1E1E22] dark:text-white overflow-x-hidden w-full",
         isCommunityPage ? "h-screen max-h-screen overflow-hidden" : "min-h-screen"
       )}
     >
-      {/* Background Blobs for Liquid Glass */}
-      <div className="blob-container" aria-hidden="true">
-        <div className="blob blob-peach" />
-        <div className="blob blob-lavender" />
-        <div className="blob blob-lime" />
-      </div>
+      {/* Liquid-Glass Atmosphere Background */}
+      <GlassAtmosphereBackground />
 
       {/* Desktop Sidebar (>=1024px) */}
       <Sidebar items={navItems} onOpenQuickPulse={() => setQuickPulseOpen(true)} />
@@ -174,13 +156,11 @@ function AppShellContent({ children }: AppShellProps) {
       <div
         className={cn(
           "flex-1 flex flex-col lg:pl-72 md:pl-28 transition-all w-full",
-          isCommunityPage ? "h-screen max-h-screen overflow-hidden pb-0" : "pb-36 md:pb-32"
+          isCommunityPage ? "h-screen max-h-screen overflow-hidden pb-0" : "pb-28 md:pb-16"
         )}
       >
         {/* App Header */}
         <Header
-          currentRole={role}
-          onRoleChange={handleRoleChange}
           onOpenQuickAction={() => setQuickActionOpen(true)}
           userName={user.name}
           studentId={user.id}
@@ -197,6 +177,8 @@ function AppShellContent({ children }: AppShellProps) {
         >
           {children}
         </main>
+
+        {!isCommunityPage && pathname !== "/pulse" && pathname !== "/world-graph" && <AppFooter />}
       </div>
 
       {/* Mobile Floating Bottom Navigation (<768px) */}

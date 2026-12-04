@@ -1,6 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.auth import (
+    require_authenticated_student,
+    require_claims,
+    verify_student_ownership,
+)
 from app.database.connection import get_db
 from app.database.models import Student, StudentProfile
 from app.recommendations import recommend_trends, recommend_opportunities
@@ -141,11 +146,12 @@ def get_world_signals():
 @router.get("/{student_id}")
 def get_world_to_action(
     student_id: int,
+    claims: dict = Depends(require_claims),
+    current_student: Student = Depends(require_authenticated_student),
     db: Session = Depends(get_db)
 ):
+    verify_student_ownership(student_id, current_student, claims)
     student = db.query(Student).filter(Student.id == student_id).first()
-    if not student:
-        student = db.query(Student).first()
 
     if not student:
         raise HTTPException(

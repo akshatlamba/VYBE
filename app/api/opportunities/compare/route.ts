@@ -3,12 +3,19 @@ import { getOpportunityById, getStudentProfile } from "@/lib/data/mock-db";
 import { checkEligibility } from "@/lib/intelligence/eligibility";
 import { calculateFitScore } from "@/lib/intelligence/fit-scorer";
 import { assessReadiness } from "@/lib/intelligence/readiness";
+import { getBackendUrl } from "@/lib/api/backend-url";
+import {
+  forwardAuthHeaders,
+  isBackendAuthOrClientError,
+  propagateBackendError,
+} from "@/lib/api/proxy-auth";
+
+export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const idsParam = searchParams.get("ids");
   const persona = searchParams.get("persona") || "beginner";
-  const student = getStudentProfile(persona);
 
   if (!idsParam) {
     return NextResponse.json(
@@ -23,6 +30,25 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  const backendUrl = getBackendUrl();
+  if (backendUrl) {
+    try {
+      const res = await fetch(
+        `${backendUrl}/opportunities/compare?ids=${encodeURIComponent(idsParam)}&persona=${encodeURIComponent(persona)}`,
+        { headers: forwardAuthHeaders(request), cache: "no-store" }
+      );
+      if (res.ok) {
+        return NextResponse.json(await res.json());
+      }
+      if (isBackendAuthOrClientError(res.status)) {
+        return propagateBackendError(res);
+      }
+    } catch {
+      // Offline fallback
+    }
+  }
+
+  const student = getStudentProfile(persona);
   const ids = idsParam.split(",").map((s) => s.trim()).filter(Boolean);
   const opportunities = ids
     .map((id) => getOpportunityById(id))

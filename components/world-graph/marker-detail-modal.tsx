@@ -87,7 +87,7 @@ export function MarkerDetailModal({
             >
               {marker.category}
             </span>
-            <span className="flex items-center gap-1 text-xs font-semibold text-gray-600 bg-black/5 px-2.5 py-1 rounded-full border border-black/10 dark:text-gray-400 dark:bg-white/5 dark:border-white/10">
+            <span className="flex items-center gap-1 text-xs font-semibold text-slate-700 bg-black/5 px-2.5 py-1 rounded-full border border-black/10 dark:text-slate-200 dark:bg-white/5 dark:border-white/10">
               <MapPin className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
               {marker.location}
             </span>
@@ -114,7 +114,7 @@ export function MarkerDetailModal({
           <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
             {marker.summary}
           </p>
-          <div className="mt-3 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 pt-2 border-t border-black/5 dark:border-white/5">
+          <div className="mt-3 flex items-center justify-between text-xs text-slate-600 dark:text-slate-300 pt-2 border-t border-black/5 dark:border-white/10">
             <span>Source: <strong className="text-[#1E1E22] dark:text-white">{marker.sourceName}</strong></span>
             {marker.sourceUrl && (
               <a
@@ -189,7 +189,7 @@ export function MarkerDetailModal({
 
         {/* 4. Skills to Build */}
         <div>
-          <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-2">
             Related In-Demand Skills
           </h3>
           <div className="flex flex-wrap gap-1.5">

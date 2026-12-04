@@ -300,7 +300,7 @@ export function PointCloudSphere({ className = "", onLoaded }: PointCloudSphereP
     <div className={`relative flex items-center justify-center ${className}`}>
       {/* Deep Violet Radial Glow behind the sphere */}
       <div
-        className="absolute w-[80%] h-[80%] rounded-full bg-gradient-to-tr from-[#6366F1]/30 via-[#7C3AED]/22 to-[#A855F7]/15 blur-[90px] pointer-events-none transition-opacity duration-1000 -z-10"
+        className="absolute w-[80%] h-[80%] rounded-full bg-gradient-to-tr from-[#6366F1]/30 via-[#7C3AED]/[0.22] to-[#A855F7]/15 blur-[90px] pointer-events-none transition-opacity duration-1000 -z-10"
         style={{
           opacity: glowOpacity,
           transform: "translate(-50%, -50%)",

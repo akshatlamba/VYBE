@@ -109,6 +109,22 @@ export interface Application {
   updated_at: string;
 }
 
+export interface ProjectMilestone {
+  id: string | number;
+  project_id?: string | number;
+  title: string;
+  description?: string | null;
+  status: "not_started" | "in_progress" | "completed";
+  completed_at?: string | null;
+}
+
+export interface ProjectEvidenceItem {
+  id?: string | number;
+  title: string;
+  url: string;
+  evidence_type: string;
+}
+
 export interface GrowthOutcome {
   id: string;
   student_id: string;
@@ -119,6 +135,14 @@ export interface GrowthOutcome {
   skills_gained: string[];
   verification: "self_reported" | "link_supported" | "verified";
   evidence_url?: string;
+  status?: "not_started" | "in_progress" | "completed";
+  milestones?: ProjectMilestone[];
+  evidence?: ProjectEvidenceItem[];
+  progress?: {
+    total_milestones: number;
+    completed_milestones: number;
+    percentage: number;
+  };
   created_at: string;
 }
 

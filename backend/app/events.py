@@ -1,8 +1,7 @@
 
 from datetime import datetime, timezone
-from urllib.parse import urlparse
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import Response
 from pydantic import (
     BaseModel,
@@ -13,9 +12,20 @@ from pydantic import (
 )
 from sqlalchemy.orm import Session, joinedload
 
+from app.auth import (
+    require_authenticated_student,
+    require_claims,
+    verify_student_ownership,
+)
 from app.database.connection import get_db
 from app.database.models import Event, EventWatchlist, Student
 from app.reminder_service import schedule_watchlist_reminder
+from app.security import (
+    get_client_ip,
+    rate_limiter,
+    sanitize_text,
+    validate_safe_http_url,
+)
 
 
 router = APIRouter()
@@ -26,15 +36,7 @@ router = APIRouter()
 # ==========================================
 
 def validate_web_url(value):
-    if value is None:
-        return value
-
-    parsed = urlparse(value)
-
-    if parsed.scheme not in ("http", "https") or not parsed.netloc:
-        raise ValueError("URL must start with http:// or https://")
-
-    return value
+    return validate_safe_http_url(value)
 
 
 # ==========================================
@@ -58,9 +60,9 @@ def escape_ical_text(value):
 
 
 def format_ical_datetime(value):
-    """Convert a timezone-aware datetime to UTC iCalendar format."""
+    """Convert a datetime to UTC iCalendar format (normalizing naive SQLite timestamps to UTC)."""
     if value.tzinfo is None:
-        raise ValueError("Calendar event datetime must include a timezone.")
+        value = value.replace(tzinfo=timezone.utc)
 
     return value.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
@@ -155,7 +157,7 @@ def create_icalendar(events):
 
 class EventCreate(BaseModel):
     title: str = Field(min_length=2, max_length=200)
-    description: str | None = None
+    description: str | None = Field(default=None, max_length=5000)
     organizer: str | None = Field(default=None, max_length=150)
     category: str | None = Field(default=None, max_length=100)
 
@@ -166,6 +168,11 @@ class EventCreate(BaseModel):
     venue: str | None = Field(default=None, max_length=250)
     registration_url: str | None = Field(default=None, max_length=1000)
     source_url: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("title", "description", "organizer", "category", "venue", mode="before")
+    @classmethod
+    def sanitize_text_fields(cls, value):
+        return sanitize_text(value)
 
     @field_validator("start_at", "end_at", "registration_deadline")
     @classmethod
@@ -217,8 +224,13 @@ class WatchlistCreate(BaseModel):
     notify_email: bool = True
     notify_in_app: bool = True
     sync_to_google_calendar: bool = False
-    stage: str = "saved"
-    notes: str | None = None
+    stage: str = Field(default="saved", max_length=40)
+    notes: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("stage", "notes", mode="before")
+    @classmethod
+    def sanitize_text_fields(cls, value):
+        return sanitize_text(value)
 
 
 class WatchlistUpdate(BaseModel):
@@ -227,8 +239,13 @@ class WatchlistUpdate(BaseModel):
     notify_email: bool | None = None
     notify_in_app: bool | None = None
     sync_to_google_calendar: bool | None = None
-    stage: str | None = None
-    notes: str | None = None
+    stage: str | None = Field(default=None, max_length=40)
+    notes: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("stage", "notes", mode="before")
+    @classmethod
+    def sanitize_text_fields(cls, value):
+        return sanitize_text(value)
 
 
 class WatchlistOut(BaseModel):
@@ -259,8 +276,16 @@ class WatchlistOut(BaseModel):
 )
 def create_event(
     event_data: EventCreate,
+    request: Request,
+    claims: dict = Depends(require_claims),
+    _current_student: Student = Depends(require_authenticated_student),
     db: Session = Depends(get_db)
 ):
+    rate_limiter.check(
+        f"event_create:{claims.get('sub') or get_client_ip(request)}",
+        limit=20,
+        window_seconds=60,
+    )
     new_event = Event(**event_data.model_dump())
 
     db.add(new_event)
@@ -318,8 +343,11 @@ def get_event(
 )
 def add_to_watchlist(
     watchlist_data: WatchlistCreate,
+    claims: dict = Depends(require_claims),
+    current_student: Student = Depends(require_authenticated_student),
     db: Session = Depends(get_db)
 ):
+    verify_student_ownership(watchlist_data.student_id, current_student, claims)
     student = db.query(Student).filter(
         Student.id == watchlist_data.student_id
     ).first()
@@ -388,8 +416,11 @@ def add_to_watchlist(
 )
 def get_student_watchlist(
     student_id: int,
+    claims: dict = Depends(require_claims),
+    current_student: Student = Depends(require_authenticated_student),
     db: Session = Depends(get_db)
 ):
+    verify_student_ownership(student_id, current_student, claims)
     student = db.query(Student).filter(
         Student.id == student_id
     ).first()
@@ -424,8 +455,11 @@ def update_watchlist_preferences(
     student_id: int,
     event_id: int,
     preferences: WatchlistUpdate,
+    claims: dict = Depends(require_claims),
+    current_student: Student = Depends(require_authenticated_student),
     db: Session = Depends(get_db)
 ):
+    verify_student_ownership(student_id, current_student, claims)
     entry = (
         db.query(EventWatchlist)
         .options(joinedload(EventWatchlist.event))
@@ -477,8 +511,11 @@ def update_watchlist_preferences(
 def remove_from_watchlist(
     student_id: int,
     event_id: int,
+    claims: dict = Depends(require_claims),
+    current_student: Student = Depends(require_authenticated_student),
     db: Session = Depends(get_db)
 ):
+    verify_student_ownership(student_id, current_student, claims)
     entry = db.query(EventWatchlist).filter(
         EventWatchlist.student_id == student_id,
         EventWatchlist.event_id == event_id
@@ -510,8 +547,11 @@ def remove_from_watchlist(
 )
 def get_student_calendar(
     student_id: int,
+    claims: dict = Depends(require_claims),
+    current_student: Student = Depends(require_authenticated_student),
     db: Session = Depends(get_db)
 ):
+    verify_student_ownership(student_id, current_student, claims)
     student = db.query(Student).filter(
         Student.id == student_id
     ).first()
@@ -540,8 +580,11 @@ def get_student_calendar(
 @router.get("/calendar/{student_id}/export.ics")
 def export_student_calendar(
     student_id: int,
+    claims: dict = Depends(require_claims),
+    current_student: Student = Depends(require_authenticated_student),
     db: Session = Depends(get_db)
 ):
+    verify_student_ownership(student_id, current_student, claims)
     student = db.query(Student).filter(
         Student.id == student_id
     ).first()

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense } from "react";
+import React, { Suspense, useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
@@ -9,25 +9,54 @@ import { SourceBadge } from "@/components/ui/badge";
 import { ProgressRing } from "@/components/ui/progress-ring";
 import { ArrowLeft, CheckCircle2, Clock, Scale } from "lucide-react";
 import { getOpportunityById, PERSONAS } from "@/lib/data/mock-db";
+import { useAuth } from "@/lib/auth/auth-context";
 import { checkEligibility } from "@/lib/intelligence/eligibility";
 import { calculateFitScore } from "@/lib/intelligence/fit-scorer";
 import { assessReadiness } from "@/lib/intelligence/readiness";
 
 function CompareContent() {
   const searchParams = useSearchParams();
+  const { user } = useAuth();
   const idsParam = searchParams.get("ids") || "opp-001,opp-003";
-  const student = PERSONAS.beginner;
+  const student = {
+    ...PERSONAS.beginner,
+    name: user?.name || PERSONAS.beginner.name,
+    department: user?.department || PERSONAS.beginner.department,
+    academic_year: user?.academic_year || PERSONAS.beginner.academic_year,
+  };
 
   const ids = idsParam.split(",").map((s) => s.trim()).filter(Boolean);
-  const opportunities = ids
-    .map((id) => getOpportunityById(id))
-    .filter((o): o is NonNullable<typeof o> => o !== undefined);
+  const [opportunities, setOpportunities] = useState(() =>
+    ids
+      .map((id) => getOpportunityById(id))
+      .filter((o): o is NonNullable<typeof o> => o !== undefined)
+  );
+
+  useEffect(() => {
+    async function loadCompared() {
+      try {
+        const res = await fetch(`/api/opportunities?include_expired=true`, { cache: "no-store" });
+        const json = await res.json();
+        if (json.success && Array.isArray(json.data)) {
+          const matched = ids
+            .map((id) => json.data.find((o: any) => o.id === id))
+            .filter(Boolean);
+          if (matched.length >= 2) {
+            setOpportunities(matched);
+          }
+        }
+      } catch {
+        // Offline fallback
+      }
+    }
+    loadCompared();
+  }, [idsParam]);
 
   if (opportunities.length < 2) {
     return (
       <div className="py-12 text-center flex flex-col items-center">
-        <h2 className="text-h2 font-bold mb-3">Compare Requires at Least 2 Items</h2>
-        <p className="text-body text-gray-500 mb-6">
+        <h2 className="text-h2 font-bold mb-3 text-[#121218] dark:text-white">Compare Requires at Least 2 Items</h2>
+        <p className="text-body text-slate-600 dark:text-slate-300 mb-6">
           Please select opportunities from Opportunity Radar to compare side-by-side.
         </p>
         <Link href="/radar">
@@ -65,7 +94,7 @@ function CompareContent() {
         <h1 className="text-display font-light tracking-tight text-[#1E1E22] dark:text-white leading-tight">
           Compare <span className="font-normal">Opportunities</span>
         </h1>
-        <p className="text-small text-[#6B7280] dark:text-gray-400 mt-1">
+        <p className="text-small text-slate-600 dark:text-slate-300 mt-1">
           Evaluating {compared.length} opportunities on identical decision criteria for {student.name}.
         </p>
       </div>
@@ -77,14 +106,14 @@ function CompareContent() {
             <div className="flex flex-col gap-4">
               <div className="flex items-center justify-between">
                 <SourceBadge status={item.source_status} />
-                <span className="text-caption font-bold text-gray-500">{item.type}</span>
+                <span className="text-caption font-bold text-slate-600 dark:text-slate-300">{item.type}</span>
               </div>
 
               <div>
-                <h3 className="text-h3 font-bold text-[#1E1E22] dark:text-white leading-snug">
+                <h3 className="text-h3 font-bold text-[#121218] dark:text-white leading-snug">
                   {item.title}
                 </h3>
-                <span className="text-caption text-gray-500">by {item.organizer}</span>
+                <span className="text-caption text-slate-600 dark:text-slate-300">by {item.organizer}</span>
               </div>
 
               {/* Progress Ring */}
@@ -98,38 +127,38 @@ function CompareContent() {
               </div>
 
               {/* Identical Attributes Comparison */}
-              <div className="flex flex-col gap-2.5 text-small border-t border-black/5 dark:border-white/5 pt-4">
-                <div className="flex justify-between py-1 border-b border-black/5 dark:border-white/5">
-                  <span className="text-gray-500">Eligibility:</span>
-                  <span className="font-bold text-[#5BAE75]">
+              <div className="flex flex-col gap-2.5 text-small border-t border-black/5 dark:border-white/10 pt-4">
+                <div className="flex justify-between py-1 border-b border-black/5 dark:border-white/10">
+                  <span className="text-slate-600 dark:text-slate-300">Eligibility:</span>
+                  <span className="font-bold text-[#2B7343] dark:text-[#78C991]">
                     {item.eligibility.eligible ? "Eligible" : "Ineligible"}
                   </span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-black/5 dark:border-white/5">
-                  <span className="text-gray-500">Readiness:</span>
+                <div className="flex justify-between py-1 border-b border-black/5 dark:border-white/10">
+                  <span className="text-slate-600 dark:text-slate-300">Readiness:</span>
                   <span className="font-semibold">{item.readiness.checklistRatio}</span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-black/5 dark:border-white/5">
-                  <span className="text-gray-500">Cost:</span>
+                <div className="flex justify-between py-1 border-b border-black/5 dark:border-white/10">
+                  <span className="text-slate-600 dark:text-slate-300">Cost:</span>
                   <span className="font-semibold">{item.cost === 0 ? "Free" : `₹${item.cost}`}</span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-black/5 dark:border-white/5">
-                  <span className="text-gray-500">Format:</span>
+                <div className="flex justify-between py-1 border-b border-black/5 dark:border-white/10">
+                  <span className="text-slate-600 dark:text-slate-300">Format:</span>
                   <span className="font-semibold capitalize">{item.format}</span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-black/5 dark:border-white/5">
-                  <span className="text-gray-500">Deadline:</span>
+                <div className="flex justify-between py-1 border-b border-black/5 dark:border-white/10">
+                  <span className="text-slate-600 dark:text-slate-300">Deadline:</span>
                   <span className="font-semibold">{new Date(item.deadline).toLocaleDateString()}</span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-black/5 dark:border-white/5">
-                  <span className="text-gray-500">Level:</span>
+                <div className="flex justify-between py-1 border-b border-black/5 dark:border-white/10">
+                  <span className="text-slate-600 dark:text-slate-300">Level:</span>
                   <span className="font-semibold">{item.level}</span>
                 </div>
               </div>
 
               {/* Skills */}
               <div className="flex flex-col gap-1.5">
-                <span className="text-caption font-bold text-gray-500">Primary Skills:</span>
+                <span className="text-caption font-bold text-slate-600 dark:text-slate-300">Primary Skills:</span>
                 <div className="flex flex-wrap gap-1.5">
                   {item.skills.map((s) => (
                     <span

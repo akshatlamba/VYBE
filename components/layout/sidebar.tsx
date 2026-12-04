@@ -42,10 +42,10 @@ export function Sidebar({ items, onOpenQuickPulse }: SidebarProps) {
         <div className="flex items-center gap-3 px-2">
           <VybeSymbol size={40} className="drop-shadow-md" />
           <div className="flex flex-col">
-            <span className="font-extrabold text-h3 tracking-tight text-[#1E1E22] dark:text-white leading-tight">
+            <span className="font-extrabold text-h3 tracking-tight text-[#121218] dark:text-white leading-tight">
               VYBE
             </span>
-            <span className="text-[11px] text-[#4B5563] dark:text-[#D1D5DB] font-semibold tracking-tight leading-none">
+            <span className="text-[11px] text-slate-600 dark:text-slate-300 font-semibold tracking-tight leading-none">
               Intelligence Layer
             </span>
           </div>
@@ -91,7 +91,7 @@ export function Sidebar({ items, onOpenQuickPulse }: SidebarProps) {
               <Link
                 key={item.id}
                 href={item.href}
-                className="relative flex items-center gap-3.5 px-4 py-3 rounded-full text-small font-semibold text-[#4B5563] dark:text-gray-300 hover:bg-black/5 dark:hover:bg-white/10 hover:text-[#1E1E22] dark:hover:text-white transition-all duration-300 ease-out btn-press outline-none"
+                className="relative flex items-center gap-3.5 px-4 py-3 rounded-full text-small font-semibold text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10 hover:text-[#121218] dark:hover:text-white transition-all duration-300 ease-out btn-press outline-none"
               >
                 <Icon className="w-5 h-5 shrink-0" strokeWidth={1.75} />
                 <span>{item.label}</span>
@@ -113,11 +113,11 @@ export function Sidebar({ items, onOpenQuickPulse }: SidebarProps) {
           className="group block p-3.5 rounded-2xl bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/10 hover:border-black/10 dark:hover:border-white/20 transition-all duration-200"
         >
           <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-1.5 text-caption font-bold text-[#1E1E22] dark:text-white">
-              <Sparkles className="w-3.5 h-3.5 text-[#D3E57A]" />
+            <div className="flex items-center gap-1.5 text-caption font-bold text-[#121218] dark:text-white">
+              <Sparkles className="w-3.5 h-3.5 text-[#5C7A0B] dark:text-[#D3E57A]" />
               <span>Profile Power</span>
             </div>
-            <span className="text-[11px] font-bold text-[#1E1E22] dark:text-[#D3E57A]">
+            <span className="text-[11px] font-bold text-[#4A6406] dark:text-[#D3E57A]">
               85%
             </span>
           </div>
@@ -131,10 +131,10 @@ export function Sidebar({ items, onOpenQuickPulse }: SidebarProps) {
           </div>
 
           <div className="flex items-center justify-between text-[11px]">
-            <span className="text-[#4B5563] dark:text-gray-400">
+            <span className="text-slate-600 dark:text-slate-300">
               Growth Passport
             </span>
-            <span className="inline-flex items-center gap-1 font-semibold text-[#1E1E22] dark:text-gray-200">
+            <span className="inline-flex items-center gap-1 font-semibold text-[#121218] dark:text-slate-100">
               <Flame className="w-3 h-3 text-[#E0605E]" /> 5d streak
             </span>
           </div>
@@ -151,10 +151,10 @@ export function Sidebar({ items, onOpenQuickPulse }: SidebarProps) {
               )}
             </div>
             <div className="flex flex-col min-w-0">
-              <span className="text-xs font-bold text-[#1E1E22] dark:text-white truncate group-hover:text-[#2F6BFF] transition-colors leading-tight">
+              <span className="text-xs font-bold text-[#121218] dark:text-white truncate group-hover:text-[#2F6BFF] transition-colors leading-tight">
                 {user.name || "Student"}
               </span>
-              <span className="text-[10px] text-gray-500 dark:text-gray-400 capitalize truncate leading-tight">
+              <span className="text-[10px] text-slate-600 dark:text-slate-300 capitalize truncate leading-tight">
                 {user.role || "student"}
               </span>
             </div>
@@ -165,7 +165,7 @@ export function Sidebar({ items, onOpenQuickPulse }: SidebarProps) {
               logout();
               router.push("/login");
             }}
-            className="p-1.5 rounded-xl hover:bg-red-500/10 text-gray-400 hover:text-red-500 transition-colors btn-press"
+            className="p-1.5 rounded-xl hover:bg-red-500/10 text-slate-600 dark:text-slate-300 hover:text-red-500 dark:hover:text-red-400 transition-colors btn-press"
             title="Sign Out"
             aria-label="Sign Out"
           >
@@ -182,14 +182,14 @@ export function Sidebar({ items, onOpenQuickPulse }: SidebarProps) {
                 "flex items-center gap-2.5 px-3 py-1.5 rounded-full text-caption font-medium transition-all duration-200",
                 pathname === "/design-system"
                   ? "bg-[#1E1E22] text-white dark:bg-white dark:text-[#1E1E22]"
-                  : "text-[#6B7280] dark:text-gray-400 hover:bg-black/5 dark:hover:bg-white/10"
+                  : "text-slate-600 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/10"
               )}
             >
               <Palette className="w-3.5 h-3.5 shrink-0 text-[#2F6BFF]" />
               <span>Design System (Dev)</span>
             </Link>
           )}
-          <div className="px-2 text-[11px] text-[#9CA3AF] dark:text-gray-500 leading-tight">
+          <div className="px-2 text-[11px] text-slate-500 dark:text-slate-400 leading-tight">
             VYBE Intelligence Layer · v2.0
           </div>
         </div>

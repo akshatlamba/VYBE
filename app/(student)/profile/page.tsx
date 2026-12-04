@@ -25,6 +25,8 @@ import {
   Sun,
   Moon,
   Laptop,
+  MailCheck,
+  BellRing,
 } from "lucide-react";
 
 export default function ProfileSettingsPage() {
@@ -34,36 +36,77 @@ export default function ProfileSettingsPage() {
   const [profile, setProfile] = useState<StudentProfile>(PERSONAS.beginner);
 
   const [name, setName] = useState(user?.name || profile.name);
+  const [interest, setInterest] = useState("AI & Autonomous Systems");
+  const [skillLevel, setSkillLevel] = useState("Beginner");
+  const [goal, setGoal] = useState(user?.primary_goal || profile.primary_goal);
   const [academicYear, setAcademicYear] = useState(user?.academic_year || profile.academic_year);
   const [department, setDepartment] = useState(user?.department || profile.department);
   const [budgetMax, setBudgetMax] = useState<number | string>(profile.budget_max);
   const [availability, setAvailability] = useState(profile.availability);
   const [publicPassport, setPublicPassport] = useState(profile.sharing_prefs.public_passport);
   const [shareAggregates, setShareAggregates] = useState(profile.sharing_prefs.share_aggregates);
+  const [defaultEmailReminders, setDefaultEmailReminders] = useState(true);
+  const [reminderPipeline, setReminderPipeline] = useState<{
+    resend_configured: boolean;
+    total: number;
+    pending: number;
+    sent: number;
+  }>({ resend_configured: false, total: 0, pending: 0, sent: 0 });
   const [saving, setSaving] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
+
+  React.useEffect(() => {
+    try {
+      const savedPrefs = localStorage.getItem("vybe-sharing-prefs");
+      if (savedPrefs) {
+        const parsed = JSON.parse(savedPrefs);
+        if (typeof parsed.public_passport === "boolean") setPublicPassport(parsed.public_passport);
+        if (typeof parsed.share_aggregates === "boolean") setShareAggregates(parsed.share_aggregates);
+      }
+      const emailPref = localStorage.getItem("vybe-email-reminder-opt-in");
+      if (emailPref !== null) setDefaultEmailReminders(emailPref === "true");
+    } catch {}
+  }, []);
 
   React.useEffect(() => {
     if (user?.name) setName(user.name);
     if (user?.academic_year) setAcademicYear(user.academic_year);
     if (user?.department) setDepartment(user.department);
+    if (user?.primary_goal) setGoal(user.primary_goal);
   }, [user]);
 
   React.useEffect(() => {
     async function loadProfile() {
-      const res = await api.students.getProfile(user?.id || 1);
-      if (res.success && res.data) {
-        if (!user?.name && res.data.name) setName(res.data.name);
-        if (!user?.academic_year && res.data.academic_year) setAcademicYear(res.data.academic_year);
-        if (!user?.department && res.data.department) setDepartment(res.data.department);
-        if (res.data.budget_max !== undefined) setBudgetMax(res.data.budget_max);
-        if (res.data.availability) setAvailability(res.data.availability);
+      const activeId = user?.id || 1;
+      const [studentRes, remRes] = await Promise.all([
+        api.students.getStudent(activeId),
+        api.notifications.getReminders(activeId),
+      ]);
+      const data = studentRes.success && studentRes.data ? studentRes.data : null;
+      if (data) {
+        if (!user?.name && data.name) setName(data.name);
+        if (data.interest) setInterest(data.interest);
+        if (data.skill_level) setSkillLevel(data.skill_level);
+        if (data.goal) setGoal(data.goal);
+        if (!user?.academic_year && data.academic_year) setAcademicYear(data.academic_year);
+        if (!user?.department && data.department) setDepartment(data.department);
+        if (data.budget_max !== undefined) setBudgetMax(data.budget_max);
+        if (data.availability) setAvailability(data.availability);
         setProfile((prev) => ({
           ...prev,
-          ...res.data,
-          name: user?.name || res.data.name || prev.name,
-          email: user?.email || res.data.email || prev.email,
+          ...data,
+          name: user?.name || data.name || prev.name,
+          email: user?.email || data.email || prev.email,
         }));
+      }
+      if (remRes.success && remRes.data) {
+        const list = remRes.data.reminders || [];
+        setReminderPipeline({
+          resend_configured: remRes.data.resend_configured,
+          total: list.length,
+          pending: list.filter((r: any) => r.status === "pending").length,
+          sent: list.filter((r: any) => r.status === "sent").length,
+        });
       }
     }
     loadProfile();
@@ -73,24 +116,50 @@ export default function ProfileSettingsPage() {
     e.preventDefault();
     setSaving(true);
     const parsedBudget = budgetMax === "" ? 0 : Math.max(0, Number(budgetMax) || 0);
+    const activeId = user?.id || 1;
     try {
-      await api.students.updateProfile(user?.id || 1, {
-        name,
-        academic_year: academicYear,
-        department,
-        budget_max: parsedBudget,
-        availability,
-      });
+      await Promise.all([
+        api.students.updateStudent(activeId, {
+          name,
+          interest,
+          skill_level: skillLevel,
+          goal,
+        }),
+        api.students.updateProfile(activeId, {
+          name,
+          academic_year: academicYear,
+          department,
+          career_goal: goal,
+          interests: [interest],
+          budget_max: parsedBudget,
+          availability,
+        }),
+      ]);
       updateUser({
         name,
         academic_year: academicYear,
         department,
+        primary_goal: goal,
       });
+      try {
+        localStorage.setItem(
+          "vybe-sharing-prefs",
+          JSON.stringify({
+            public_passport: publicPassport,
+            share_aggregates: shareAggregates,
+          })
+        );
+        localStorage.setItem("vybe-email-reminder-opt-in", String(defaultEmailReminders));
+      } catch {}
       setProfile((prev) => ({
         ...prev,
         name,
         academic_year: academicYear,
         department,
+        primary_goal:
+          goal === "internship" || goal === "startup" || goal === "research" || goal === "hackathon"
+            ? goal
+            : prev.primary_goal,
         budget_max: parsedBudget,
         availability,
       }));
@@ -138,7 +207,7 @@ export default function ProfileSettingsPage() {
                 <h3 className="text-xl font-extrabold text-[#1E1E22] dark:text-white tracking-tight">
                   {name}
                 </h3>
-                <span className="text-caption font-medium text-gray-500 dark:text-gray-400">
+                <span className="text-caption font-medium text-slate-600 dark:text-slate-300">
                   {profile.institution_name} · Student ID: SRMU-2026-{user?.id ? String(user.id).padStart(3, "0") : "918"}
                 </span>
               </div>
@@ -146,7 +215,7 @@ export default function ProfileSettingsPage() {
 
             {/* Demo Avatar Switcher */}
             <div className="flex flex-col gap-1.5 sm:items-end shrink-0">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                 Choose Demo Avatar
               </span>
               <div className="flex items-center gap-2 flex-nowrap overflow-x-auto py-1">
@@ -218,6 +287,40 @@ export default function ProfileSettingsPage() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Select
+              label="Primary Focus / Interest"
+              value={interest}
+              onChange={(e) => setInterest(e.target.value)}
+              options={[
+                { value: "AI & Autonomous Systems", label: "AI & Autonomous Systems" },
+                { value: "Web Development", label: "Web Development & Product" },
+                { value: "Data Science", label: "Data Science & Analytics" },
+                { value: "Cybersecurity", label: "Cybersecurity & Systems" },
+                { value: "Hardware & VLSI", label: "Hardware, IoT & Semiconductors" },
+                { value: "Entrepreneurship", label: "Startups & Entrepreneurship" },
+              ]}
+            />
+            <Select
+              label="Current Skill Level"
+              value={skillLevel}
+              onChange={(e) => setSkillLevel(e.target.value)}
+              options={[
+                { value: "Beginner", label: "Beginner" },
+                { value: "Intermediate", label: "Intermediate" },
+                { value: "Advanced", label: "Advanced" },
+              ]}
+            />
+          </div>
+
+          <Input
+            label="Primary Career / Semester Goal"
+            value={goal}
+            onChange={(e) => setGoal(e.target.value)}
+            placeholder="e.g. Land an AI engineering internship or ship a hackathon prototype"
+            helperText="Synced directly with your student record (PUT /students/{id}) and World-to-Action matcher."
+          />
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input
               label="Maximum Budget (₹ INR)"
               type="number"
@@ -263,13 +366,54 @@ export default function ProfileSettingsPage() {
         {/* Skills & Tools (Design, Creative & Tech Suite) */}
         <SkillsToolsSection />
 
+        {/* Email Reminder Worker & Resend Opt-In */}
+        <Card className="flex flex-col gap-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/5 dark:border-white/5 pb-3">
+            <div>
+              <h3 className="text-h3 font-bold text-[#121218] dark:text-white flex items-center gap-2">
+                <MailCheck className="w-4 h-4 text-[#2F6BFF] dark:text-[#D3E57A]" />
+                Event Email Reminders & Worker Pipeline
+              </h3>
+              <p className="text-caption text-slate-600 dark:text-slate-300 mt-0.5">
+                Configure Resend email alerts for saved Calendar & Opportunity deadlines.
+              </p>
+            </div>
+            <span
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold ${
+                reminderPipeline.resend_configured
+                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                  : "bg-amber-500/15 text-amber-800 dark:text-amber-300"
+              }`}
+            >
+              <BellRing className="w-3.5 h-3.5" />
+              {reminderPipeline.resend_configured ? "Resend Active (15s poll)" : "In-App Worker Active (Resend key optional)"}
+            </span>
+          </div>
+
+          <Toggle
+            checked={defaultEmailReminders}
+            onChange={setDefaultEmailReminders}
+            label="Opt in to email reminder delivery for newly watchlisted deadlines & events"
+          />
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-caption text-slate-600 dark:text-slate-300">
+            <span>
+              Scheduled reminders: <strong className="text-[#121218] dark:text-white">{reminderPipeline.pending} pending</strong> ·{" "}
+              <strong className="text-[#2B7343] dark:text-[#5BAE75]">{reminderPipeline.sent} sent</strong> ({reminderPipeline.total} total)
+            </span>
+            <Link href="/calendar" className="font-bold text-[#2F6BFF] dark:text-[#D3E57A] hover:underline">
+              Manage per-event reminder rules →
+            </Link>
+          </div>
+        </Card>
+
         {/* Privacy & Sharing Controls */}
         <Card className="flex flex-col gap-5">
           <div className="border-b border-black/5 dark:border-white/5 pb-3">
-            <h3 className="text-h3 font-bold text-[#1E1E22] dark:text-white">
+            <h3 className="text-h3 font-bold text-[#121218] dark:text-white">
               Student Privacy & Sharing Controls
             </h3>
-            <p className="text-caption text-gray-500 mt-0.5">
+            <p className="text-caption text-slate-600 dark:text-slate-300 mt-0.5">
               Control what is visible in your public Growth Passport.
             </p>
           </div>
@@ -308,7 +452,7 @@ export default function ProfileSettingsPage() {
                   className={`p-4 rounded-2xl flex flex-col items-center gap-2 border transition-all btn-press ${
                     theme === t.id
                       ? "bg-[#1E1E22] text-white border-[#1E1E22] dark:bg-white dark:text-[#1E1E22] shadow-sm"
-                      : "bg-white/60 dark:bg-white/5 border-black/5 dark:border-white/10 text-gray-600 dark:text-gray-300"
+                      : "bg-white/[0.44] dark:bg-white/[0.05] backdrop-blur-md border-white/60 dark:border-white/[0.12] text-slate-700 dark:text-slate-200"
                   }`}
                 >
                   <Icon className="w-5 h-5" />
@@ -323,11 +467,11 @@ export default function ProfileSettingsPage() {
         <Card className="flex flex-col gap-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h3 className="text-h3 font-bold text-[#1E1E22] dark:text-white">
+              <h3 className="text-h3 font-bold text-[#121218] dark:text-white">
                 Account & Authentication
               </h3>
-              <p className="text-caption text-gray-500 mt-0.5">
-                Signed in as <strong className="text-[#1E1E22] dark:text-white">{user.name}</strong> ({user.email})
+              <p className="text-caption text-slate-600 dark:text-slate-300 mt-0.5">
+                Signed in as <strong className="text-[#121218] dark:text-white">{user.name}</strong> ({user.email})
               </p>
             </div>
             <div className="flex items-center gap-2">

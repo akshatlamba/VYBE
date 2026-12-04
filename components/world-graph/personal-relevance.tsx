@@ -20,7 +20,7 @@ export function PersonalRelevance({ activeMarker, className = "" }: PersonalRele
 
   return (
     <div
-      className={`rounded-[24px] border border-black/10 bg-white/85 p-4 sm:p-5 backdrop-blur-2xl shadow-sm dark:border-white/10 dark:bg-[#161626]/85 dark:shadow-xl flex flex-col justify-between ${className}`}
+      className={`rounded-[24px] border border-white/65 bg-white/[0.48] p-4 sm:p-5 backdrop-blur-2xl backdrop-saturate-[165%] shadow-sm dark:border-white/[0.14] dark:bg-[#14141F]/[0.46] dark:shadow-xl flex flex-col justify-between ${className}`}
     >
       <div className="flex items-center justify-between pb-2 border-b border-black/5 dark:border-white/10">
         <div className="flex items-center gap-2">
@@ -33,7 +33,7 @@ export function PersonalRelevance({ activeMarker, className = "" }: PersonalRele
         </div>
         <button
           title="Calculated from your skills, goals and DNA profile"
-          className="text-[#5E5B63] hover:text-[#1E1E22] dark:text-gray-400 dark:hover:text-white transition-colors"
+          className="text-slate-600 hover:text-[#121218] dark:text-slate-300 dark:hover:text-white transition-colors"
         >
           <Info className="h-3.5 w-3.5" />
         </button>
@@ -80,7 +80,7 @@ export function PersonalRelevance({ activeMarker, className = "" }: PersonalRele
             <span className="text-base font-extrabold text-[#1E1E22] dark:text-white leading-none">
               {relevance}%
             </span>
-            <span className="text-[9px] font-semibold text-[#5E5B63] dark:text-gray-400 mt-0.5">
+            <span className="text-[9px] font-semibold text-slate-600 dark:text-slate-300 mt-0.5">
               Relevant
             </span>
           </div>
