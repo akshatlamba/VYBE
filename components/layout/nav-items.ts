@@ -20,7 +20,7 @@ export interface NavItem {
 }
 
 export const STUDENT_NAV: NavItem[] = [
-  { id: "home", label: "Home", href: "/", icon: Home },
+  { id: "home", label: "Home", href: "/home", icon: Home },
   { id: "world-pulse", label: "World Pulse", href: "/world-pulse", icon: Globe2 },
   { id: "world-graph", label: "World Graph", href: "/world-graph", icon: Orbit },
   { id: "calendar", label: "Calendar", href: "/calendar", icon: CalendarDays },

@@ -939,7 +939,7 @@ export default function OnboardingPage() {
               <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
                 <button
                   type="button"
-                  onClick={() => router.push("/")}
+                  onClick={() => router.push("/home")}
                   className="btn-press w-full sm:w-auto px-7 py-3 rounded-full bg-[#D3E57A] text-zinc-950 font-bold text-xs sm:text-sm tracking-wide shadow-glow-lime hover:bg-[#c6d86b] transition flex items-center justify-center gap-2"
                 >
                   <span>Launch Decision Engine</span>

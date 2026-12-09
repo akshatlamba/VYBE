@@ -452,7 +452,7 @@ export default function MentorDashboardPage() {
               Sign In as Mentor
             </Link>
             <Link
-              href="/"
+              href="/home"
               className="w-full py-2.5 px-4 rounded-xl bg-white/5 border border-white/10 text-slate-200 font-semibold text-sm hover:bg-white/10 transition-colors"
             >
               Return to Student Workspace

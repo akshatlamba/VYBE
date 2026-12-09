@@ -77,7 +77,7 @@ export function LandingFooter() {
               Discovery
             </h3>
             <nav aria-label="Discovery links" className="flex flex-col gap-2.5 text-xs font-medium text-white/70">
-              <Link href="/" className="hover:text-white transition-colors w-fit">
+              <Link href="/home" className="hover:text-white transition-colors w-fit">
                 Student Workspace
               </Link>
               <Link href="/world-pulse" className="hover:text-white transition-colors w-fit">
@@ -150,7 +150,7 @@ export function LandingFooter() {
                 </Link>
               </div>
               <Link
-                href="/"
+                href="/home"
                 className="mt-1 inline-flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-xl bg-[#D3E57A] hover:bg-[#c5da62] text-[#0B0C10] text-xs font-extrabold transition-colors"
               >
                 <span>Open Student Dashboard</span>

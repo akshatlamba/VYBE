@@ -111,7 +111,7 @@ function AppShellContent({ children }: AppShellProps) {
     );
   }
 
-  if (pathname.startsWith("/landing")) {
+  if (pathname === "/" || pathname.startsWith("/landing")) {
     return (
       <main className="min-h-screen w-full bg-[#030305] text-white selection:bg-[#7C3AED] selection:text-white">
         {children}

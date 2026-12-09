@@ -34,7 +34,7 @@ export default function LoginPage() {
   }, []);
 
   const targetRoute =
-    loginRole === "mentor" ? "/mentor" : loginRole === "admin" ? "/admin" : "/";
+    loginRole === "mentor" ? "/mentor" : loginRole === "admin" ? "/admin" : "/home";
   const authRole =
     loginRole === "mentor" ? "staff" : loginRole === "admin" ? "admin" : "student";
 
@@ -130,7 +130,7 @@ export default function LoginPage() {
     <div className="w-full max-w-md p-8 rounded-[32px] liquid-glass shadow-2xl">
       <div className="flex items-center justify-start mb-4">
         <Link
-          href="/landing"
+          href="/"
           className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-black/5 dark:bg-white/[0.06] hover:bg-black/10 dark:hover:bg-white/[0.12] border border-black/10 dark:border-white/10 text-xs font-semibold text-[#1E1E22] dark:text-white/85 hover:text-[#1E1E22] dark:hover:text-white transition-all"
         >
           <ArrowLeft className="w-3.5 h-3.5" />

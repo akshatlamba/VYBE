@@ -33,7 +33,7 @@ export function AppFooter() {
           aria-label="Workspace footer navigation"
           className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold text-slate-700 dark:text-slate-300"
         >
-          <Link href="/landing" className="hover:text-black dark:hover:text-white transition-colors whitespace-nowrap">
+          <Link href="/" className="hover:text-black dark:hover:text-white transition-colors whitespace-nowrap">
             Overview
           </Link>
           <Link href="/world-pulse" className="hover:text-black dark:hover:text-white transition-colors whitespace-nowrap">
