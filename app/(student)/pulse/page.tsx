@@ -33,7 +33,7 @@ import {
 } from "lucide-react";
 import { INITIAL_SIGNALS, PERSONAS, StudentProfile, WorldSignal } from "@/lib/data/mock-db";
 import { ActionProposal } from "@/lib/ai/provider";
-import { apiFetch } from "@/lib/auth/auth-context";
+import { apiFetch, useAuth } from "@/lib/auth/auth-context";
 import {
   BHASHA_LANGUAGES,
   detectLanguageFromTextClient,
@@ -62,9 +62,23 @@ function PulseContent() {
   const router = useRouter();
   const signalId = searchParams.get("signal_id");
 
-  // Selected persona state (beginner, startup, research)
-  const [selectedPersonaKey, setSelectedPersonaKey] = useState<"beginner" | "startup" | "research">("beginner");
-  const student: StudentProfile = PERSONAS[selectedPersonaKey];
+  const { user } = useAuth();
+
+  // Derive active student DNA context from the authenticated user
+  const activePersonaKey: "beginner" | "startup" | "research" =
+    user?.id === 2 || user?.primary_goal === "startup"
+      ? "startup"
+      : user?.id === 3 || user?.primary_goal === "research"
+      ? "research"
+      : "beginner";
+  const baseProfile = PERSONAS[activePersonaKey];
+  const student: StudentProfile = {
+    ...baseProfile,
+    name: user?.name || baseProfile.name,
+    academic_year: user?.academic_year || baseProfile.academic_year,
+    department: user?.department || baseProfile.department,
+    primary_goal: (user?.primary_goal as StudentProfile["primary_goal"]) || baseProfile.primary_goal,
+  };
 
   // AI model selection (PULSE Intelligence v2.0 vs PULSE Reasoning Pro)
   const [modelType, setModelType] = useState<"v2" | "pro">("v2");
@@ -121,18 +135,18 @@ function PulseContent() {
     if (signalId) {
       const sig = INITIAL_SIGNALS.find((s) => s.id === signalId);
       if (sig) {
-        handleSendSignalQuery(sig, selectedPersonaKey);
+        handleSendSignalQuery(sig);
       }
     }
-  }, [signalId, selectedPersonaKey]);
+  }, [signalId]);
 
   // Scroll to bottom when new messages arrive
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading]);
 
-  const handleSendSignalQuery = async (sig: WorldSignal, personaKey: string) => {
-    const userPrompt = `How does the signal "${sig.title}" affect my path as a ${PERSONAS[personaKey].academic_year} student?`;
+  const handleSendSignalQuery = async (sig: WorldSignal) => {
+    const userPrompt = `How does the signal "${sig.title}" affect my path as a ${student.academic_year} student?`;
     await executeSendMessage(userPrompt, sig.id);
   };
 
@@ -197,7 +211,7 @@ function PulseContent() {
         body: JSON.stringify({
           message: fullQuery,
           signal_id: signal_id,
-          persona_id: selectedPersonaKey,
+          persona_id: activePersonaKey,
           language: resolvedLang,
           reasoning_mode: reasoningActive,
         }),
@@ -379,7 +393,7 @@ function PulseContent() {
   return (
     <div className="relative z-10 flex-1 flex flex-col w-full max-w-5xl mx-auto px-2 sm:px-4 text-[#1E1E22] dark:text-white min-h-[calc(100vh-140px)]">
       {/* =========================================================================
-          TOP CONTROL BAR (Model Selector & Persona Pill Dropdown + New Chat)
+          TOP CONTROL BAR (AI Engine Selector + New Chat)
           ========================================================================= */}
       <header className="relative z-20 w-full flex items-center justify-between pb-4 pt-1">
         {/* Model Selector Pill Dropdown */}
@@ -393,15 +407,12 @@ function PulseContent() {
             <span>
               {modelType === "pro" ? "PULSE Reasoning Pro" : "PULSE Intelligence v2.0"}
             </span>
-            <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-white/10 text-lime-700 dark:text-[#D3E57A] font-extrabold">
-              {student.name.split(" ")[0]}
-            </span>
             <ChevronDown className="w-4 h-4 text-slate-500 dark:text-white/60 ml-0.5" />
           </button>
 
           {/* Dropdown Menu */}
           {modelDropdownOpen && (
-            <div className="absolute left-0 mt-2 w-72 vybe-glass rounded-2xl p-2 shadow-2xl z-30 border border-slate-200 dark:border-white/15 animate-in fade-in duration-150 backdrop-blur-2xl">
+            <div className="absolute left-0 mt-2 w-64 vybe-glass rounded-2xl p-2 shadow-2xl z-30 border border-slate-200 dark:border-white/15 animate-in fade-in duration-150 backdrop-blur-2xl">
               <div className="px-3 py-1.5 text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
                 AI Intelligence Engine
               </div>
@@ -434,36 +445,6 @@ function PulseContent() {
                 </div>
                 {modelType === "pro" && <Check className="w-3.5 h-3.5 text-lime-700 dark:text-[#D3E57A]" />}
               </button>
-
-              <div className="h-px bg-slate-200 dark:bg-white/10 my-2" />
-
-              <div className="px-3 py-1.5 text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
-                Active Student Persona
-              </div>
-              <div className="space-y-1">
-                {(["beginner", "startup", "research"] as const).map((key) => {
-                  const p = PERSONAS[key];
-                  const isSelected = selectedPersonaKey === key;
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => {
-                        setSelectedPersonaKey(key);
-                        setModelDropdownOpen(false);
-                      }}
-                      className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-left text-xs font-medium transition ${isSelected ? "bg-slate-200 dark:bg-white/15 text-slate-900 dark:text-white font-bold" : "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-black dark:hover:text-white"
-                        }`}
-                    >
-                      <div className="flex items-center gap-2">
-                        <span className="capitalize">{p.name}</span>
-                        <span className="text-[10px] text-slate-600 dark:text-slate-300">({p.primary_goal})</span>
-                      </div>
-                      {isSelected && <Check className="w-3.5 h-3.5 text-lime-700 dark:text-[#D3E57A]" />}
-                    </button>
-                  );
-                })}
-              </div>
             </div>
           )}
         </div>
@@ -597,7 +578,7 @@ function PulseContent() {
                   <button
                     key={sig.id}
                     type="button"
-                    onClick={() => handleSendSignalQuery(sig, selectedPersonaKey)}
+                    onClick={() => handleSendSignalQuery(sig)}
                     className="px-3.5 py-1.5 rounded-full text-xs font-bold bg-white/52 hover:bg-white/75 border border-white/65 text-slate-800 hover:text-black dark:bg-white/[0.06] dark:hover:bg-white/12 dark:border-white/14 dark:text-slate-200 dark:hover:text-white backdrop-blur-md shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
                   >
                     <TrendingUp className="w-3.5 h-3.5 text-lime-700 dark:text-[#D3E57A] shrink-0" />

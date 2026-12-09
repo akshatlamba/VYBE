@@ -932,10 +932,10 @@ export default function CalendarPage() {
                     {/* Event Card 1 (Lilac Theme) */}
                     <div
                       onClick={() => openEditModal(INITIAL_TIMETABLE_EVENTS[0])}
-                      className="p-3.5 rounded-2xl bg-purple-100/95 dark:bg-gradient-to-br dark:from-[#8B5CF6]/30 dark:via-[#7C3AED]/20 dark:to-[#6D28D9]/30 border border-purple-200 dark:border-[#D9C9F5]/40 shadow-sm dark:shadow-glow-lilac hover:-translate-y-1 transition-all cursor-pointer flex flex-col justify-between"
+                      className="p-3.5 rounded-2xl bg-purple-100/95 dark:bg-[#19152B]/90 dark:bg-gradient-to-br dark:from-[#8B5CF6]/30 dark:via-[#7C3AED]/20 dark:to-[#6D28D9]/30 border border-purple-200 dark:border-[#D9C9F5]/40 shadow-sm dark:shadow-glow-lilac hover:-translate-y-1 transition-all cursor-pointer flex flex-col justify-between"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-purple-200/90 dark:bg-white/15 text-purple-950 dark:text-[#D9C9F5] border border-purple-300 dark:border-white/10">
+                        <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-purple-200/95 dark:bg-[#8B5CF6]/35 text-purple-950 dark:text-purple-100 border border-purple-300 dark:border-[#D9C9F5]/35">
                           08:00 - 08:45
                         </span>
                         <Sparkles className="w-3.5 h-3.5 text-purple-700 dark:text-[#D9C9F5]" />
@@ -956,17 +956,17 @@ export default function CalendarPage() {
                             className="w-5 h-5 rounded-full ring-1 ring-purple-300 dark:ring-white/30 object-cover"
                           />
                         </div>
-                        <span className="text-[10px] font-black text-purple-950 dark:text-[#D9C9F5]">Room 4B</span>
+                        <span className="text-[10px] font-black text-purple-950 dark:text-[#E9DDFB]">Room 4B</span>
                       </div>
                     </div>
 
                     {/* Event Card 2 (Soft Lime Theme) */}
                     <div
                       onClick={() => openEditModal(INITIAL_TIMETABLE_EVENTS[1])}
-                      className="p-3.5 rounded-2xl bg-lime-100/95 dark:bg-gradient-to-br dark:from-[#84CC16]/30 dark:via-[#4D7C0F]/20 dark:to-[#365314]/30 border border-lime-300 dark:border-[#D3E57A]/40 shadow-sm dark:shadow-glow-lime hover:-translate-y-1 transition-all cursor-pointer flex flex-col justify-between"
+                      className="p-3.5 rounded-2xl bg-lime-100/95 dark:bg-[#141D12]/90 dark:bg-gradient-to-br dark:from-[#84CC16]/30 dark:via-[#4D7C0F]/20 dark:to-[#365314]/30 border border-lime-300 dark:border-[#D3E57A]/40 shadow-sm dark:shadow-glow-lime hover:-translate-y-1 transition-all cursor-pointer flex flex-col justify-between"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-lime-200/90 dark:bg-white/15 text-lime-950 dark:text-[#D3E57A] border border-lime-300 dark:border-white/10">
+                        <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-lime-200/95 dark:bg-[#84CC16]/30 text-lime-950 dark:text-lime-100 border border-lime-300 dark:border-[#D3E57A]/35">
                           08:15 - 09:30
                         </span>
                         <Cpu className="w-3.5 h-3.5 text-lime-800 dark:text-[#D3E57A]" />
@@ -985,7 +985,7 @@ export default function CalendarPage() {
                             +3
                           </span>
                         </div>
-                        <span className="text-[10px] font-black text-lime-950 dark:text-[#D3E57A]">Discord Voice</span>
+                        <span className="text-[10px] font-black text-lime-950 dark:text-[#ECFCCB]">Discord Voice</span>
                       </div>
                     </div>
 
@@ -1012,14 +1012,14 @@ export default function CalendarPage() {
                     {/* Peach Theme Card (Span 2 cols) */}
                     <div
                       onClick={() => openEditModal(INITIAL_TIMETABLE_EVENTS[2])}
-                      className="col-span-2 p-3.5 rounded-2xl bg-orange-100/95 dark:bg-gradient-to-br dark:from-[#EA580C]/25 dark:via-[#C2410C]/20 dark:to-[#7C2D12]/25 border border-orange-200 dark:border-[#FAD8C6]/40 shadow-sm dark:shadow-glow-peach hover:-translate-y-1 transition-all cursor-pointer flex flex-col justify-between"
+                      className="col-span-2 p-3.5 rounded-2xl bg-orange-100/95 dark:bg-[#221611]/90 dark:bg-gradient-to-br dark:from-[#EA580C]/25 dark:via-[#C2410C]/20 dark:to-[#7C2D12]/25 border border-orange-200 dark:border-[#FAD8C6]/40 shadow-sm dark:shadow-glow-peach hover:-translate-y-1 transition-all cursor-pointer flex flex-col justify-between"
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-orange-200/90 dark:bg-white/15 text-orange-950 dark:text-[#FAD8C6] border border-orange-300 dark:border-white/10">
+                          <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-orange-200/95 dark:bg-[#EA580C]/30 text-orange-950 dark:text-orange-100 border border-orange-300 dark:border-[#FAD8C6]/35">
                             10:00 - 11:30
                           </span>
-                          <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-500/25 text-rose-800 dark:text-rose-200 border border-rose-300 dark:border-rose-500/30">
+                          <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-200/90 dark:bg-rose-500/30 text-rose-900 dark:text-rose-100 border border-rose-300 dark:border-rose-400/35">
                             Priority Review
                           </span>
                         </div>
@@ -1047,21 +1047,21 @@ export default function CalendarPage() {
                               className="w-5 h-5 rounded-full ring-1 ring-orange-300 dark:ring-white/30 object-cover"
                             />
                           </div>
-                          <span className="text-[11px] font-bold text-orange-950 dark:text-slate-200">
+                          <span className="text-[11px] font-bold text-orange-950 dark:text-slate-100">
                             Akshat + Lead Engineers
                           </span>
                         </div>
-                        <span className="text-[10px] font-black text-orange-950 dark:text-[#FAD8C6]">Innovation Pod 02</span>
+                        <span className="text-[10px] font-black text-orange-950 dark:text-[#FFEDD5]">Innovation Pod 02</span>
                       </div>
                     </div>
 
                     {/* Light Blue / Sky Card */}
                     <div
                       onClick={() => openEditModal(INITIAL_TIMETABLE_EVENTS[3])}
-                      className="p-3.5 rounded-2xl bg-sky-100/95 dark:bg-gradient-to-br dark:from-[#0284C7]/30 dark:via-[#0369A1]/20 dark:to-[#0C4A6E]/30 border border-sky-200 dark:border-[#BAE6FD]/40 shadow-sm hover:-translate-y-1 transition-all cursor-pointer flex flex-col justify-between"
+                      className="p-3.5 rounded-2xl bg-sky-100/95 dark:bg-[#111B27]/90 dark:bg-gradient-to-br dark:from-[#0284C7]/30 dark:via-[#0369A1]/20 dark:to-[#0C4A6E]/30 border border-sky-200 dark:border-[#BAE6FD]/40 shadow-sm hover:-translate-y-1 transition-all cursor-pointer flex flex-col justify-between"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-sky-200/90 dark:bg-white/15 text-sky-950 dark:text-[#BAE6FD] border border-sky-300 dark:border-white/10">
+                        <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-sky-200/95 dark:bg-[#0284C7]/30 text-sky-950 dark:text-sky-100 border border-sky-300 dark:border-[#BAE6FD]/35">
                           10:45 - 12:00
                         </span>
                         <Palette className="w-3.5 h-3.5 text-sky-800 dark:text-[#BAE6FD]" />
@@ -1077,7 +1077,7 @@ export default function CalendarPage() {
                             className="w-5 h-5 rounded-full ring-1 ring-sky-300 dark:ring-white/30 object-cover"
                           />
                         </div>
-                        <span className="text-[10px] font-black text-sky-950 dark:text-[#BAE6FD]">Google Meet</span>
+                        <span className="text-[10px] font-black text-sky-950 dark:text-[#E0F2FE]">Google Meet</span>
                       </div>
                     </div>
                   </div>
@@ -1104,10 +1104,10 @@ export default function CalendarPage() {
                     {/* Coral Theme Card */}
                     <div
                       onClick={() => openEditModal(INITIAL_TIMETABLE_EVENTS[4])}
-                      className="col-span-2 p-3.5 rounded-2xl bg-rose-100/95 dark:bg-gradient-to-br dark:from-[#E11D48]/30 dark:via-[#BE123C]/20 dark:to-[#881337]/30 border border-rose-200 dark:border-[#F6C9DD]/40 shadow-sm hover:-translate-y-1 transition-all cursor-pointer flex flex-col justify-between"
+                      className="col-span-2 p-3.5 rounded-2xl bg-rose-100/95 dark:bg-[#21121A]/90 dark:bg-gradient-to-br dark:from-[#E11D48]/30 dark:via-[#BE123C]/20 dark:to-[#881337]/30 border border-rose-200 dark:border-[#F6C9DD]/40 shadow-sm hover:-translate-y-1 transition-all cursor-pointer flex flex-col justify-between"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-rose-200/90 dark:bg-white/15 text-rose-950 dark:text-[#F6C9DD] border border-rose-300 dark:border-white/10">
+                        <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-rose-200/95 dark:bg-[#E11D48]/30 text-rose-950 dark:text-rose-100 border border-rose-300 dark:border-[#F6C9DD]/35">
                           01:30 - 03:00
                         </span>
                         <Brain className="w-3.5 h-3.5 text-rose-800 dark:text-[#F6C9DD]" />
@@ -1128,7 +1128,7 @@ export default function CalendarPage() {
                             className="w-5 h-5 rounded-full ring-1 ring-rose-300 dark:ring-white/30 object-cover"
                           />
                         </div>
-                        <span className="text-[10px] font-black text-rose-950 dark:text-[#F6C9DD]">AWS Cluster GPU-04</span>
+                        <span className="text-[10px] font-black text-rose-950 dark:text-[#FFE4E6]">AWS Cluster GPU-04</span>
                       </div>
                     </div>
                   </div>
@@ -1143,10 +1143,10 @@ export default function CalendarPage() {
                     {/* Soft Lime Theme Card */}
                     <div
                       onClick={() => openEditModal(INITIAL_TIMETABLE_EVENTS[5])}
-                      className="col-span-2 p-3.5 rounded-2xl bg-lime-100/95 dark:bg-gradient-to-br dark:from-[#84CC16]/30 dark:via-[#4D7C0F]/20 dark:to-[#365314]/30 border border-lime-300 dark:border-[#D3E57A]/40 shadow-sm dark:shadow-glow-lime hover:-translate-y-1 transition-all cursor-pointer flex flex-col justify-between"
+                      className="col-span-2 p-3.5 rounded-2xl bg-lime-100/95 dark:bg-[#141D12]/90 dark:bg-gradient-to-br dark:from-[#84CC16]/30 dark:via-[#4D7C0F]/20 dark:to-[#365314]/30 border border-lime-300 dark:border-[#D3E57A]/40 shadow-sm dark:shadow-glow-lime hover:-translate-y-1 transition-all cursor-pointer flex flex-col justify-between"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-lime-200/90 dark:bg-white/15 text-lime-950 dark:text-[#D3E57A] border border-lime-300 dark:border-white/10">
+                        <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-lime-200/95 dark:bg-[#84CC16]/30 text-lime-950 dark:text-lime-100 border border-lime-300 dark:border-[#D3E57A]/35">
                           03:30 - 05:00
                         </span>
                         <Users className="w-3.5 h-3.5 text-lime-800 dark:text-[#D3E57A]" />
@@ -1170,7 +1170,7 @@ export default function CalendarPage() {
                             +5
                           </span>
                         </div>
-                        <span className="text-[10px] font-black text-lime-950 dark:text-[#D3E57A]">Main Auditorium &amp; Zoom</span>
+                        <span className="text-[10px] font-black text-lime-950 dark:text-[#ECFCCB]">Main Auditorium &amp; Zoom</span>
                       </div>
                     </div>
 
